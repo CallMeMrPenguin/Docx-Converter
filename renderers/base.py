@@ -962,7 +962,8 @@ class ULNWordRenderer(RendererBlocksMixin):
                 self.render_num_container(sel, doc, word, block, printable_width_cm)
 
             elif tag == "OPT":
-                if idx_block == 0 or blocks[idx_block - 1].tag != "OPT":
+                is_inside_num = getattr(self, "is_inside_num_container", False)
+                if not is_inside_num and (idx_block == 0 or blocks[idx_block - 1].tag != "OPT"):
                     consecutive_opts = []
                     k = idx_block
                     while k < len(blocks) and blocks[k].tag == "OPT":
@@ -977,7 +978,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
                 self.render_opt(sel, doc, word, block, printable_width_cm)
 
-                if (idx_block + 1 >= len(blocks) or blocks[idx_block + 1].tag != "OPT") and not self.is_first_question_in_num_block:
+                if not is_inside_num and (idx_block + 1 >= len(blocks) or blocks[idx_block + 1].tag != "OPT") and not getattr(self, "is_first_question_in_num_block", False):
                     self.current_group_opt_cols = None
                     self.current_group_max_item_len = None
                     self.current_group_opt_start_cm = None

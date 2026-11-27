@@ -188,9 +188,9 @@ class McqOptionsRendererMixin:
         local_cols = self.calculate_optimal_option_cols(formatted_item_strings, left_indent_cm, printable_width_cm)
         local_max_w_pt = max(measurer.measure_text_pt(s, font_name=font_name, font_size_pt=font_size) for s in formatted_item_strings) if formatted_item_strings else 0.0
 
-        # Use exercise-wide column count when available so all questions in an exercise align uniformly
-        grp_cols = getattr(self, "current_group_opt_cols", None)
-        num_cols = min(grp_cols, local_cols) if grp_cols else local_cols
+        # opt_start_cm is shared per exercise (for aligned Question N: stops), while column count
+        # is chosen per question on the fixed-ratio grid (4: 0/25/50/75%, 2: 0/50%, 1: 0%).
+        num_cols = local_cols
         max_item_len = local_max_w_pt
 
         if has_standalone_q_num:
