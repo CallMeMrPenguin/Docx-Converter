@@ -54,7 +54,7 @@ def parse_inline_spans(
         r'(?P<annot>\[(?P<ann_txt>[^\]]+)\]\{(?P<ann_mod>[^\}]+)\})|'
         r'(?P<bold_italic>\*\*\*(?P<bi_txt>.*?)\*\*\*)|'
         r'(?P<bold>\*\*(?P<b_txt>.*?)\*\*)|'
-        r'(?P<italic>\*(?P<i_txt>.*?)\*)',
+        r'(?P<italic>(?<!\*)\*(?!\*)(?P<i_txt>(?:\*\*[^*]+?\*\*|[^*])+?)(?<!\*)\*(?!\*))',
         re.IGNORECASE | re.DOTALL
     )
 
@@ -139,13 +139,15 @@ def parse_inline_spans(
     return spans
 
 
-def split_bracket_safe_columns(text: str) -> List[str]:
+def split_bracket_safe_columns(text: str, preserve_empty: bool = False) -> List[str]:
     """Splits a multi-column string on '|' while ignoring '|' characters inside brackets like [PIC: ... | ...]."""
     if not text:
         return []
 
     # Check if there is any tab character
     if '\t' in text:
+        if preserve_empty:
+            return [p.strip() for p in text.split('\t')]
         return [p.strip() for p in text.split('\t') if p.strip()]
 
     parts = []
@@ -162,14 +164,14 @@ def split_bracket_safe_columns(text: str) -> List[str]:
             current.append(ch)
         elif ch == '|' and bracket_level == 0:
             token = "".join(current).strip()
-            if token:
+            if token or preserve_empty:
                 parts.append(token)
             current = []
         else:
             current.append(ch)
 
     last_token = "".join(current).strip()
-    if last_token:
+    if last_token or (preserve_empty and '|' in text):
         parts.append(last_token)
 
     # Fallback to multi-space split if no top-level pipe was found
@@ -223,14 +225,29 @@ class ULNParser:
                 elif tline_trim.upper().startswith("[TR]") or tline_trim.upper().startswith("[TD]"):
                     row_content = tline_trim[4:].strip()
                 row_content = re.sub(r'\[\/(?:TH|TR|TD)\]\s*$', '', row_content, flags=re.IGNORECASE).strip()
-                cell_texts = split_bracket_safe_columns(row_content)
+                cell_texts = split_bracket_safe_columns(row_content, preserve_empty=True)
                 cells: List[ULNTableCell] = []
                 for ctxt in cell_texts:
                     c_clean = ctxt.strip()
                     c_clean = re.sub(r'^\s*\[(?:TH|TR|TD)\]\s*', '', c_clean, flags=re.IGNORECASE)
                     c_clean = re.sub(r'\s*\[\/(?:TH|TR|TD)\]\s*$', '', c_clean, flags=re.IGNORECASE).strip()
+
+                    cell_align = None
+                    m_align = re.search(r'\s*\{align:(left|center|right)\}\s*$', c_clean, flags=re.IGNORECASE)
+                    if m_align:
+                        cell_align = m_align.group(1).lower()
+                        c_clean = c_clean[:m_align.start()].strip()
+                    elif is_hdr:
+                        # Optional Markdown-style :Header: center alignment or Header: right alignment
+                        if len(c_clean) > 2 and c_clean.startswith(':') and c_clean.endswith(':'):
+                            cell_align = 'center'
+                            c_clean = c_clean[1:-1].strip()
+                        elif len(c_clean) > 2 and c_clean.startswith(':'):
+                            cell_align = 'left'
+                            c_clean = c_clean[1:].strip()
+
                     c_spans = parse_inline_spans(c_clean, default_bold=is_hdr)
-                    cells.append(ULNTableCell(content=c_clean, is_header=is_hdr, spans=c_spans))
+                    cells.append(ULNTableCell(content=c_clean, is_header=is_hdr, spans=c_spans, align=cell_align))
                 rows.append(ULNTableRow(cells=cells, is_header=is_hdr))
             tbl_data = ULNTableData(rows=rows, borderless=borderless)
             blocks.append(ULNBlock(tag="TABLE", table_data=tbl_data))

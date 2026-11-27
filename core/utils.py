@@ -185,20 +185,20 @@ def apply_title_case_to_text(text: str) -> str:
 
 
 def apply_sentence_case_to_text(text: str) -> str:
-    """Capitalizes ONLY first letter of the sentence, preserving Roman/number prefix."""
+    """Capitalizes ONLY first letter of the sentence, preserving Roman/number prefix and proper nouns."""
     if not text:
         return text
-    m = re.match(r'^(\s*(?:[IVXLCDM]+\.?|[A-Z]\.|\#?\d+[\.\:]?)\s*)(.*)$', text)
+    m = re.match(r'^(\s*(?:[IVXLCDM]+\.|[A-Z]\.|\#?\d+[\.\:]?)\s+)(.*)$', text)
     if m:
         pref = m.group(1)
         body = m.group(2).strip()
         if body:
-            body_cased = body[0].upper() + body[1:].lower()
+            body_cased = body[0].upper() + body[1:]
             return f"{pref}{body_cased}"
         return text
     clean = text.strip()
     if clean:
-        return clean[0].upper() + clean[1:].lower()
+        return clean[0].upper() + clean[1:]
     return text
 
 

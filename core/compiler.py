@@ -424,7 +424,7 @@ def embed_raw_uln_docx(docx_path: str, raw_uln_text: str) -> bool:
             pass
 
 
-def scan_folder_for_uln_docx(folder_path: str) -> List[Dict[str, Any]]:
+def scan_folder_for_uln_docx(folder_path: str, only_embedded: bool = False) -> List[Dict[str, Any]]:
     """Scans a directory for .docx files, inspecting each for embedded raw ULN."""
     results = []
     if not os.path.exists(folder_path):
@@ -444,6 +444,8 @@ def scan_folder_for_uln_docx(folder_path: str) -> List[Dict[str, Any]]:
             mtime = datetime.fromtimestamp(stat.st_mtime).strftime("%d/%m/%Y %H:%M")
             raw_uln = extract_raw_uln(fpath)
             has_uln = (raw_uln is not None and len(raw_uln.strip()) > 0)
+            if only_embedded and not has_uln:
+                continue
             results.append({
                 "filename": fname,
                 "filepath": fpath,

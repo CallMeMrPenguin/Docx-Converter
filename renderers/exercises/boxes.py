@@ -170,10 +170,80 @@ class BoxesRendererMixin:
             pass
 
         if not is_word_bank:
-            # PATHWAY A: FORMULA / CALLOUT / TEXT BOX
+            # PATHWAY A: FORMULA / CALLOUT / DICTIONARY FRAME BOX
             lines = [l.strip() for l in raw_content.split('\n') if l.strip()]
             if not lines:
                 return
+
+            is_rich_frame = (
+                len(lines) >= 2
+                and any(re.search(r'\*\*.*?\*\*|\*[^*]+?\*|\[[^\]]+\]\{[^\}]+\}', l) for l in lines)
+            )
+
+            if is_rich_frame:
+                try:
+                    tbl = doc.Tables.Add(Range=p_anchor, NumRows=1, NumColumns=1)
+                    tbl.AllowAutoFit = False
+                    try:
+                        tbl.Rows.Alignment = 1  # wdAlignRowCenter = 1
+                    except Exception:
+                        pass
+                    try:
+                        tbl.Borders.OutsideLineStyle = 1
+                        tbl.Borders.OutsideLineWidth = 6  # 0.75 pt crisp border
+                        tbl.Borders.OutsideColor = 0
+                    except Exception:
+                        pass
+                    try:
+                        tbl.PreferredWidthType = 3
+                        tbl.PreferredWidth = printable_width_pt
+                        tbl.Columns(1).Width = printable_width_pt
+                    except Exception:
+                        pass
+                    try:
+                        tbl.TopPadding = cm_to_pt(0.18)
+                        tbl.BottomPadding = cm_to_pt(0.18)
+                        tbl.LeftPadding = cm_to_pt(0.30)
+                        tbl.RightPadding = cm_to_pt(0.30)
+                        tbl.Rows(1).AllowBreakAcrossPages = (len(lines) > 14)
+                    except Exception:
+                        pass
+
+                    cell_range = tbl.Cell(1, 1).Range
+                    try:
+                        cell_range.ListFormat.RemoveNumbers()
+                    except Exception:
+                        pass
+                    self.apply_font_family(cell_range.Font, font_name, font_size)
+                    cell_range.Select()
+                    cell_sel = word.Selection
+
+                    for l_idx, line_txt in enumerate(lines):
+                        is_bullet = bool(re.match(r'^[-•]\s+', line_txt))
+                        cell_sel.ParagraphFormat.LeftIndent = cm_to_pt(0.5) if is_bullet else 0
+                        cell_sel.ParagraphFormat.FirstLineIndent = 0
+                        cell_sel.ParagraphFormat.SpaceBefore = 1
+                        cell_sel.ParagraphFormat.SpaceAfter = 1
+                        cell_sel.ParagraphFormat.LineSpacingRule = 0
+                        cell_sel.ParagraphFormat.Alignment = 0
+                        self.write_inline_spans(cell_sel, parse_inline_spans(line_txt))
+                        if l_idx < len(lines) - 1:
+                            cell_sel.TypeParagraph()
+
+                    tbl_end = tbl.Range.End
+                    rng_after = doc.Range(tbl_end, tbl_end)
+                    rng_after.Select()
+                    sel = word.Selection
+                    sel.ParagraphFormat.LeftIndent = 0
+                    sel.ParagraphFormat.RightIndent = 0
+                    sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.SpaceBefore = 4
+                    sel.ParagraphFormat.SpaceAfter = 4
+                    sel.ParagraphFormat.Alignment = 0
+                    self.last_rendered_tag = "BOX"
+                    return
+                except Exception as e:
+                    print(f"[ULNRenderer] Warning creating rich frame box table: {e}")
 
             clean_lines = [self.strip_markup_for_measurement(l) for l in lines]
             line_widths_pt = [self.measure_text_width_pt(doc, cl, font_name, font_size, is_bold=True) * 1.11 for cl in clean_lines]

@@ -3,12 +3,51 @@ from typing import List, Tuple, Optional
 from core.models import ULNBlock
 from core.parser import parse_inline_spans
 from renderers.utils import split_line_into_option_items, extract_question_prefix_and_body
-from renderers.common.units_and_colors import cm_to_pt, parse_color_to_rgb_int
+from renderers.common.units_and_colors import cm_to_pt, pt_to_cm, parse_color_to_rgb_int
 from renderers.common.typography import get_gdi_text_measurer
 
 
 class McqOptionsRendererMixin:
     """Renders Multiple Choice Question options ([OPT]) and computes optimal column layouts."""
+
+    def compute_group_opt_start_cm(self, opt_blocks: List[ULNBlock]) -> Optional[float]:
+        """Computes uniform left tab start position (in cm) for options-only [OPT] blocks in an exercise."""
+        measurer = get_gdi_text_measurer()
+        font_name = getattr(self, "font_name", "Times New Roman")
+        font_size = getattr(self, "font_size", 12.0)
+        max_pref_w_pt = 0.0
+
+        for b in opt_blocks:
+            raw_text = b.content.strip()
+            if '|' in raw_text:
+                first_item = next((x.strip() for x in raw_text.split('|') if x.strip()), "")
+            elif '\n' in raw_text:
+                first_item = next((x.strip() for x in raw_text.split('\n') if x.strip()), "")
+            else:
+                items = split_line_into_option_items(raw_text)
+                first_item = items[0] if items else ""
+            if not first_item:
+                continue
+
+            pref, delim, q_num, _ = extract_question_prefix_and_body(first_item)
+            if q_num is None:
+                q_match = re.match(r'^\s*(?:#?(\d+)[\.\)]|Question\s+#?(\d+)[\.\)]?|Câu\s+#?(\d+)[\.\)]?)\s*(.*)$', first_item, re.IGNORECASE)
+                if q_match:
+                    q_num = q_match.group(1) or q_match.group(2) or q_match.group(3)
+                    pref = "Question " if "question" in first_item.lower() else ("Câu " if "câu" in first_item.lower() else "")
+                    delim = "."
+                else:
+                    continue
+
+            num_fmt = self.get_effective_number_format(pref, delim)
+            num_str = (num_fmt.replace("%1", str(q_num)) if "%1" in num_fmt else f"{q_num}.").strip()
+            w_pt = measurer.measure_text_pt(num_str, font_name=font_name, font_size_pt=font_size, is_bold=True)
+            if w_pt > max_pref_w_pt:
+                max_pref_w_pt = w_pt
+
+        if max_pref_w_pt <= 0:
+            return None
+        return pt_to_cm(max_pref_w_pt) * 1.06 + 0.25
 
     def compute_group_option_params(self, opt_blocks: List[ULNBlock], printable_width_cm: float) -> Tuple[Optional[int], Optional[float]]:
         """Pre-scans all OPT blocks in an exercise group to compute uniform column count and tab stops."""
@@ -32,7 +71,8 @@ class McqOptionsRendererMixin:
                 all_items.append(item_str)
 
         if all_items:
-            left_indent_cm = 0.5
+            opt_start = self.compute_group_opt_start_cm(opt_blocks)
+            left_indent_cm = opt_start if opt_start is not None else 0.5
             cols = self.calculate_optimal_option_cols(all_items, left_indent_cm, printable_width_cm)
             clean_items = [self.strip_markup_for_measurement(i) for i in all_items]
             measurer = get_gdi_text_measurer()
@@ -132,15 +172,25 @@ class McqOptionsRendererMixin:
                 let_part = chr(65 + idx_item) if idx_item < 26 else str(idx_item + 1)
                 normalized_items.append((let_part, item))
 
-        left_indent_cm = 0.0 if has_standalone_q_num else 0.5
+        measurer = get_gdi_text_measurer()
+        opt_start_cm = None
+        if has_standalone_q_num:
+            opt_start_cm = getattr(self, "current_group_opt_start_cm", None)
+            if opt_start_cm is None:
+                num_fmt_tmp = self.get_effective_number_format(extracted_pref, extracted_delim)
+                num_str_tmp = (num_fmt_tmp.replace("%1", str(q_num_extracted)) if "%1" in num_fmt_tmp else f"{q_num_extracted}.").strip()
+                w_pt_tmp = measurer.measure_text_pt(num_str_tmp, font_name=font_name, font_size_pt=font_size, is_bold=True)
+                opt_start_cm = pt_to_cm(w_pt_tmp) * 1.06 + 0.25
+
+        left_indent_cm = opt_start_cm if has_standalone_q_num else 0.5
 
         formatted_item_strings = [f"{let}. {self.strip_markup_for_measurement(body)}" for let, body in normalized_items]
         local_cols = self.calculate_optimal_option_cols(formatted_item_strings, left_indent_cm, printable_width_cm)
-        measurer = get_gdi_text_measurer()
         local_max_w_pt = max(measurer.measure_text_pt(s, font_name=font_name, font_size_pt=font_size) for s in formatted_item_strings) if formatted_item_strings else 0.0
 
-        # Each question independently uses its own optimal column count based on its actual option lengths
-        num_cols = local_cols
+        # Use exercise-wide column count when available so all questions in an exercise align uniformly
+        grp_cols = getattr(self, "current_group_opt_cols", None)
+        num_cols = min(grp_cols, local_cols) if grp_cols else local_cols
         max_item_len = local_max_w_pt
 
         if has_standalone_q_num:
@@ -154,7 +204,8 @@ class McqOptionsRendererMixin:
             sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
             sel.ParagraphFormat.FirstLineIndent = 0
 
-        if getattr(self, "is_inside_num_container", False):
+        is_inside_num = getattr(self, "is_inside_num_container", False)
+        if is_inside_num:
             sel.ParagraphFormat.SpaceBefore = 0
             sel.ParagraphFormat.SpaceAfter = 0
             sel.ParagraphFormat.LineSpacing = getattr(self, "font_size", 12.0) * 1.16
@@ -163,25 +214,58 @@ class McqOptionsRendererMixin:
             sel.ParagraphFormat.SpaceAfter = 3
             sel.ParagraphFormat.LineSpacingRule = 0
         sel.ParagraphFormat.Alignment = 0
-        sel.ParagraphFormat.KeepWithNext = False
+        sel.ParagraphFormat.KeepTogether = True
 
         opt_color_int = parse_color_to_rgb_int(getattr(self, 'opt_color', '#000000'))
+        total_items = len(normalized_items)
+        is_multi_row = (num_cols <= 1) or (total_items > num_cols)
 
-        if num_cols >= 2 and len(normalized_items) >= 2:
-            self.setup_tab_stops(sel, num_cols, left_indent_cm, printable_width_cm, max_item_len=max_item_len)
+        if num_cols >= 2 and total_items >= 2:
+            remaining_width_cm = max(5.0, printable_width_cm - left_indent_cm)
+            col_width_cm = remaining_width_cm / max(1, num_cols)
+
+            def _apply_row_tabs(add_opt_start: bool):
+                sel.ParagraphFormat.TabStops.ClearAll()
+                if add_opt_start:
+                    sel.ParagraphFormat.TabStops.Add(Position=cm_to_pt(opt_start_cm), Alignment=0)
+                for c in range(1, num_cols):
+                    sel.ParagraphFormat.TabStops.Add(Position=cm_to_pt(left_indent_cm + col_width_cm * c), Alignment=0)
+
+            if has_standalone_q_num:
+                sel.ParagraphFormat.LeftIndent = 0
+                sel.ParagraphFormat.FirstLineIndent = 0
+                _apply_row_tabs(add_opt_start=True)
+                sel.TypeText("\t")
+            else:
+                sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
+                sel.ParagraphFormat.FirstLineIndent = 0
+                _apply_row_tabs(add_opt_start=False)
+
+            total_rows = (total_items + num_cols - 1) // num_cols
+            sel.ParagraphFormat.KeepWithNext = (total_rows > 1)
+            if total_rows == 1 and is_inside_num:
+                sel.ParagraphFormat.SpaceAfter = 3
 
             for idx_opt, (opt_letter, opt_body) in enumerate(normalized_items):
                 col_idx = idx_opt % num_cols
 
                 if idx_opt > 0 and col_idx == 0:
                     sel.TypeParagraph()
+                    row_idx = idx_opt // num_cols
+                    is_last_row = (row_idx == total_rows - 1)
                     if has_standalone_q_num:
                         try:
                             sel.Range.ListFormat.RemoveNumbers()
                         except Exception:
                             pass
-                        sel.ParagraphFormat.LeftIndent = cm_to_pt(0.5)
-                        sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
+                    sel.ParagraphFormat.FirstLineIndent = 0
+                    _apply_row_tabs(add_opt_start=False)
+                    sel.ParagraphFormat.KeepTogether = True
+                    sel.ParagraphFormat.KeepWithNext = not is_last_row
+                    if is_inside_num:
+                        sel.ParagraphFormat.SpaceBefore = 0
+                        sel.ParagraphFormat.SpaceAfter = 3 if is_last_row else 0
 
                 self.apply_font_family(sel.Font, font_name, font_size)
                 sel.Font.Bold = 1
@@ -207,7 +291,7 @@ class McqOptionsRendererMixin:
                 except Exception:
                     pass
 
-                if col_idx < num_cols - 1 and idx_opt < len(normalized_items) - 1:
+                if col_idx < num_cols - 1 and idx_opt < total_items - 1:
                     try:
                         sel.Font.Underline = 0
                     except Exception:
@@ -221,15 +305,29 @@ class McqOptionsRendererMixin:
             sel.TypeParagraph()
         else:
             # 1-column layout
+            if has_standalone_q_num:
+                sel.ParagraphFormat.LeftIndent = 0
+                sel.ParagraphFormat.FirstLineIndent = 0
+                sel.ParagraphFormat.TabStops.ClearAll()
+                sel.ParagraphFormat.TabStops.Add(Position=cm_to_pt(opt_start_cm), Alignment=0)
+                sel.TypeText("\t")
+
             for idx_opt, (opt_letter, opt_body) in enumerate(normalized_items):
+                is_last_opt = (idx_opt == total_items - 1)
                 if idx_opt > 0:
                     if has_standalone_q_num:
                         try:
                             sel.Range.ListFormat.RemoveNumbers()
                         except Exception:
                             pass
-                        sel.ParagraphFormat.LeftIndent = cm_to_pt(0.5)
-                        sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
+                    sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.TabStops.ClearAll()
+                sel.ParagraphFormat.KeepTogether = True
+                sel.ParagraphFormat.KeepWithNext = not is_last_opt
+                if is_inside_num:
+                    sel.ParagraphFormat.SpaceBefore = 0
+                    sel.ParagraphFormat.SpaceAfter = 3 if is_last_opt else 0
 
                 self.apply_font_family(sel.Font, font_name, font_size)
                 sel.Font.Bold = 1
@@ -258,5 +356,7 @@ class McqOptionsRendererMixin:
 
         sel.ParagraphFormat.LeftIndent = 0
         sel.ParagraphFormat.FirstLineIndent = 0
+        sel.ParagraphFormat.KeepWithNext = False
+        sel.ParagraphFormat.KeepTogether = False
         sel.ParagraphFormat.TabStops.ClearAll()
         self.last_rendered_tag = "OPT"

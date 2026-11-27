@@ -10,32 +10,70 @@ from renderers.common.units_and_colors import cm_to_pt, pt_to_cm, parse_color_to
 class TabColumnsRendererMixin:
     """Renders multi-column paragraph tab stops: [TAB2], [TAB3], [TAB4], and [TAB]."""
 
-    def _insert_sign_picture_shape(self, sel, doc, pic_info: PicInfo, left_pt: float, width_pt: float, height_pt: float):
-        """Helper to insert picture shape or placeholder securely anchored to current paragraph."""
-        get_next_path = getattr(self, "get_next_image_path", None)
-        target_path = get_next_path(pic_info) if get_next_path else None
+    def _get_image_aspect_ratio(self, target_path: Optional[str]) -> float:
+        """Returns natural width/height aspect ratio from image dimensions (defaults to 4:3)."""
+        if target_path and os.path.exists(target_path):
+            try:
+                from PIL import Image
+                with Image.open(target_path) as im:
+                    w, h = im.size
+                if w > 0 and h > 0:
+                    return float(w) / float(h)
+            except Exception:
+                pass
+        return 4.0 / 3.0
+
+    def _insert_sign_picture_shape(
+        self,
+        sel,
+        doc,
+        pic_info: PicInfo,
+        left_pt: float,
+        width_pt: float,
+        height_pt: float,
+        anchor_range=None,
+        preloaded_path: Optional[str] = None,
+    ):
+        """Helper to insert picture shape or placeholder securely anchored to target paragraph."""
+        if preloaded_path is not None:
+            target_path = preloaded_path
+        else:
+            get_next_path = getattr(self, "get_next_image_path", None)
+            target_path = get_next_path(pic_info) if get_next_path else None
         font_name = getattr(self, "font_name", "Times New Roman")
 
         if target_path and os.path.exists(target_path):
             try:
                 norm_path = os.path.normpath(os.path.abspath(target_path))
-                inline_shp = sel.InlineShapes.AddPicture(norm_path)
+                if anchor_range is not None:
+                    inline_shp = doc.InlineShapes.AddPicture(
+                        FileName=norm_path,
+                        LinkToFile=False,
+                        SaveWithDocument=True,
+                        Range=anchor_range,
+                    )
+                else:
+                    inline_shp = sel.InlineShapes.AddPicture(norm_path)
+                try:
+                    inline_shp.LockAspectRatio = -1  # msoTrue
+                except Exception:
+                    pass
+                inline_shp.Height = height_pt
+                inline_shp.Width = width_pt
                 shp = inline_shp.ConvertToShape()
+                shp.WrapFormat.Type = 3  # wdWrapNone = 3 (In front of text, 0 collision)
                 shp.RelativeHorizontalPosition = 0  # wdRelativeHorizontalPositionMargin = 0
                 shp.RelativeVerticalPosition = 2    # wdRelativeVerticalPositionParagraph = 2
                 shp.Left = left_pt
                 shp.Top = 0.0
-                shp.Width = width_pt
-                shp.Height = height_pt
-                shp.WrapFormat.Type = 3  # wdWrapNone = 3 (In front of text, 0 collision)
                 shp.LockAnchor = True
                 return
             except Exception as e:
-                print(f"[ULNRenderer] Warning adding sign picture via ConvertToShape: {e}")
+                print(f"[ULNRenderer] Warning adding sign picture via AddPicture: {e}")
 
         # Fallback Placeholder Box
         try:
-            curr_para_rng = sel.Paragraphs(1).Range
+            curr_para_rng = anchor_range if anchor_range is not None else sel.Paragraphs(1).Range
             shp = doc.Shapes.AddShape(
                 5,  # msoShapeRoundedRectangle = 5
                 left_pt,
@@ -65,7 +103,7 @@ class TabColumnsRendererMixin:
             tf.TextRange.Font.Bold = 1
             tf.TextRange.Font.Color = 5263440  # Dark slate
             tf.TextRange.ParagraphFormat.Alignment = 1
-            tf.TextRange.Text = f"[ 🖼️ {pic_info.description or 'SIGN IMAGE'} ]"
+            tf.TextRange.Text = f"[ {pic_info.description or 'SIGN IMAGE'} ]"
         except Exception as e:
             print(f"[ULNRenderer] Warning adding placeholder shape: {e}")
 
@@ -127,7 +165,6 @@ class TabColumnsRendererMixin:
             elif '\n' in raw_opt_text:
                 opt_items = [x.strip() for x in raw_opt_text.split('\n') if x.strip()]
             else:
-                from renderer_utils import split_line_into_option_items
                 opt_items = split_line_into_option_items(raw_opt_text)
 
             total_opt_lines = 0
@@ -187,7 +224,6 @@ class TabColumnsRendererMixin:
         elif '\n' in raw_opt_text:
             opt_items = [x.strip() for x in raw_opt_text.split('\n') if x.strip()]
         else:
-            from renderer_utils import split_line_into_option_items
             opt_items = split_line_into_option_items(raw_opt_text)
 
         normalized_opts = []
@@ -205,44 +241,41 @@ class TabColumnsRendererMixin:
         pref, delim, q_num, c_body = extract_question_prefix_and_body(q_raw)
         q_display_body = c_body.strip() if c_body else ""
 
-        # 3. Dynamic Picture Dimensions (from pre-computed uniform group params or local calculation)
-        grp_w = getattr(self, "current_group_sign_pic_w_cm", None)
-        grp_h = getattr(self, "current_group_sign_pic_h_cm", None)
-        grp_gap = getattr(self, "current_group_sign_pic_gap_cm", None)
+        # 3. Fetch image once & scale height to match full question + options block using true aspect ratio
+        get_next_path = getattr(self, "get_next_image_path", None)
+        target_path = get_next_path(pic_info) if get_next_path else None
+        aspect = self._get_image_aspect_ratio(target_path)
 
-        if grp_w is not None and grp_h is not None:
-            pic_w_cm = grp_w
-            pic_h_cm = grp_h
-            gap_cm = grp_gap if grp_gap is not None else 0.50
-        else:
-            pic_w_cm = 2.50
-            pic_h_cm = 1.75
-            gap_cm = 0.50
+        est_lines = (1 if q_display_body else 0) + max(1, len(normalized_opts))
+        est_h_pt = max(cm_to_pt(1.8), est_lines * (font_size * 1.35) + 4.0)
+        max_pic_w_pt = min(printable_width_pt * 0.42, cm_to_pt(7.5))
 
-        pic_w_pt = cm_to_pt(pic_w_cm)
-        pic_h_pt = cm_to_pt(pic_h_cm)
-        gap_pt = cm_to_pt(gap_cm)
+        pic_h_pt = est_h_pt
+        pic_w_pt = pic_h_pt * aspect
+        if pic_w_pt > max_pic_w_pt:
+            pic_w_pt = max_pic_w_pt
+            pic_h_pt = pic_w_pt / aspect
+
+        gap_pt = cm_to_pt(0.55)
         right_margin_indent = pic_w_pt + gap_pt
-        pic_left_pt = printable_width_pt - pic_w_pt
-
         opt_color_int = parse_color_to_rgb_int(opt_color)
-
-        # Standard hanging indent so options A, B, C are 100% vertically aligned (5mm)
         indent_pt = cm_to_pt(0.50)
 
-        # Calculate minimum vertical height needed for the question block to fit the picture
-        total_items_count = len(normalized_opts) + (1 if q_display_body else 0)
-        approx_text_block_h_pt = total_items_count * (font_size * 1.35) + 4.0
-        extra_space_after_pt = max(4.0, pic_h_pt - approx_text_block_h_pt + 8.0)
+        q_anchor_pos = None
+        first_top_pt = 0.0
+        first_page = 0
+        last_top_pt = 0.0
+        last_page = 0
+        block_end_pos = 0
 
-        # ── Render Text on LEFT with Picture on RIGHT ───────────────
+        # ── Render Text on LEFT first so we know exact rendered block height ───────
         if q_display_body:
-            # Line 1: Question sentence
             sel.ParagraphFormat.LeftIndent = indent_pt
             sel.ParagraphFormat.FirstLineIndent = -indent_pt
             sel.ParagraphFormat.RightIndent = right_margin_indent
             sel.ParagraphFormat.SpaceBefore = 8
             sel.ParagraphFormat.SpaceAfter = 3
+            sel.ParagraphFormat.KeepTogether = True
             sel.ParagraphFormat.KeepWithNext = True
 
             if q_num is not None:
@@ -253,7 +286,12 @@ class TabColumnsRendererMixin:
                 sel.ParagraphFormat.RightIndent = right_margin_indent
 
             self.write_inline_spans(sel, parse_inline_spans(q_display_body))
-            self._insert_sign_picture_shape(sel, doc, pic_info, pic_left_pt, pic_w_pt, pic_h_pt)
+            try:
+                q_anchor_pos = int(sel.Range.Start)
+                first_top_pt = float(sel.Range.Information(6))
+                first_page = int(sel.Range.Information(3))
+            except Exception:
+                q_anchor_pos = None
             sel.TypeParagraph()
 
             try:
@@ -267,7 +305,8 @@ class TabColumnsRendererMixin:
                 sel.ParagraphFormat.RightIndent = right_margin_indent
                 sel.ParagraphFormat.FirstLineIndent = 0
                 sel.ParagraphFormat.SpaceBefore = 2
-                sel.ParagraphFormat.SpaceAfter = extra_space_after_pt if is_last_opt else 2
+                sel.ParagraphFormat.SpaceAfter = 6 if is_last_opt else 2
+                sel.ParagraphFormat.KeepTogether = True
                 sel.ParagraphFormat.KeepWithNext = not is_last_opt
 
                 sel.Font.Name = font_name
@@ -281,6 +320,13 @@ class TabColumnsRendererMixin:
                 sel.Font.Color = 0
 
                 self.write_inline_spans(sel, parse_inline_spans(body))
+                if is_last_opt:
+                    try:
+                        last_top_pt = float(sel.Range.Information(6))
+                        last_page = int(sel.Range.Information(3))
+                        block_end_pos = int(sel.Range.End)
+                    except Exception:
+                        pass
                 sel.TypeParagraph()
 
         else:
@@ -289,7 +335,8 @@ class TabColumnsRendererMixin:
                 is_last_opt = (idx_opt == len(normalized_opts) - 1)
                 sel.ParagraphFormat.RightIndent = right_margin_indent
                 sel.ParagraphFormat.SpaceBefore = 8 if idx_opt == 0 else 2
-                sel.ParagraphFormat.SpaceAfter = extra_space_after_pt if is_last_opt else 2
+                sel.ParagraphFormat.SpaceAfter = 6 if is_last_opt else 2
+                sel.ParagraphFormat.KeepTogether = True
                 sel.ParagraphFormat.KeepWithNext = not is_last_opt
 
                 if idx_opt == 0:
@@ -322,13 +369,63 @@ class TabColumnsRendererMixin:
                 self.write_inline_spans(sel, parse_inline_spans(body))
 
                 if idx_opt == 0:
-                    self._insert_sign_picture_shape(sel, doc, pic_info, pic_left_pt, pic_w_pt, pic_h_pt)
+                    try:
+                        q_anchor_pos = int(sel.Range.Start)
+                        first_top_pt = float(sel.Range.Information(6))
+                        first_page = int(sel.Range.Information(3))
+                    except Exception:
+                        q_anchor_pos = None
+                if is_last_opt:
+                    try:
+                        last_top_pt = float(sel.Range.Information(6))
+                        last_page = int(sel.Range.Information(3))
+                        block_end_pos = int(sel.Range.End)
+                    except Exception:
+                        pass
 
                 sel.TypeParagraph()
+
+        q_anchor_range = doc.Range(q_anchor_pos, q_anchor_pos) if q_anchor_pos is not None else None
+
+        # Recompute image dimensions from live Word coordinates so height matches full block
+        if q_anchor_pos is not None and first_page > 0 and last_page == first_page and last_top_pt > first_top_pt:
+            true_h_pt = (last_top_pt - first_top_pt) + (font_size * 1.15)
+            pic_h_pt = max(cm_to_pt(1.8), true_h_pt)
+            pic_w_pt = pic_h_pt * aspect
+            if pic_w_pt > max_pic_w_pt:
+                pic_w_pt = max_pic_w_pt
+                pic_h_pt = pic_w_pt / aspect
+            new_right_indent = pic_w_pt + gap_pt
+            if new_right_indent > right_margin_indent + 1.0 and block_end_pos > q_anchor_pos:
+                try:
+                    doc.Range(q_anchor_pos, block_end_pos).ParagraphFormat.RightIndent = new_right_indent
+                except Exception:
+                    pass
+
+        pic_left_pt = printable_width_pt - pic_w_pt
+        self._insert_sign_picture_shape(
+            sel,
+            doc,
+            pic_info,
+            pic_left_pt,
+            pic_w_pt,
+            pic_h_pt,
+            anchor_range=q_anchor_range,
+            preloaded_path=target_path,
+        )
+
+        try:
+            end_rng = doc.Range(doc.Content.End - 1, doc.Content.End - 1)
+            end_rng.Select()
+            sel = word.Selection
+        except Exception:
+            pass
 
         sel.ParagraphFormat.LeftIndent = 0
         sel.ParagraphFormat.RightIndent = 0
         sel.ParagraphFormat.FirstLineIndent = 0
+        sel.ParagraphFormat.KeepWithNext = False
+        sel.ParagraphFormat.KeepTogether = False
         try:
             sel.Range.ListFormat.RemoveNumbers()
         except Exception:

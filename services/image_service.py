@@ -5,7 +5,9 @@ maintains an on-disk cache with automated TTL cleanup, and generates memory-effi
 """
 
 import os
+import io
 import time
+import base64
 import tempfile
 from typing import Optional, Tuple, List
 from PIL import Image
@@ -58,14 +60,21 @@ class ImageService:
     def ensure_word_compatible_image(cls, filepath: str) -> str:
         """
         Ensures the image is in a format Word COM can reliably insert (.png or .jpg).
-        Converts .webp, .heic, .avif, .bmp, etc. into cached .png files.
+        Inspects actual magic-byte format via PIL so mismatched extensions (e.g. JPEG bytes
+        stored in a .png file) are normalized to cached PNGs.
         """
         if not filepath or not os.path.exists(filepath):
             return filepath
 
         ext = os.path.splitext(filepath)[1].lower()
-        if ext in WORD_DIRECT_EXTENSIONS:
-            return filepath
+        try:
+            with Image.open(filepath) as probe:
+                fmt = (probe.format or "").upper()
+            if (ext == ".png" and fmt == "PNG") or (ext in (".jpg", ".jpeg") and fmt == "JPEG"):
+                return filepath
+        except Exception:
+            if ext in WORD_DIRECT_EXTENSIONS:
+                return filepath
 
         cache_dir = cls.get_cache_dir()
         file_stat = os.stat(filepath)
@@ -86,6 +95,11 @@ class ImageService:
             return filepath
 
     @classmethod
+    def process_image_for_word(cls, filepath: str) -> str:
+        """Alias for ensure_word_compatible_image used by web upload endpoints."""
+        return cls.ensure_word_compatible_image(filepath)
+
+    @classmethod
     def create_thumbnail(cls, filepath: str, max_size: Tuple[int, int] = (160, 160)) -> Optional[Image.Image]:
         """
         Loads and scales down an image for GUI display with minimal memory footprint.
@@ -101,6 +115,23 @@ class ImageService:
         except Exception as e:
             print(f"[ImageService] Failed to generate thumbnail for {filepath}: {e}")
             return None
+
+    @classmethod
+    def create_thumbnail_base64(cls, filepath: str, max_size: Tuple[int, int] = (100, 100)) -> str:
+        """Creates a PNG data-URI thumbnail string for browser previews."""
+        thumb = cls.create_thumbnail(filepath, max_size=max_size)
+        if thumb is None:
+            return ""
+        try:
+            buf = io.BytesIO()
+            if thumb.mode not in ("RGB", "RGBA"):
+                thumb = thumb.convert("RGBA" if "A" in thumb.mode else "RGB")
+            thumb.save(buf, format="PNG")
+            b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+            return f"data:image/png;base64,{b64}"
+        except Exception as e:
+            print(f"[ImageService] Failed to encode thumbnail for {filepath}: {e}")
+            return ""
 
 
 # Helper wrappers for backward compatibility with renderer_utils

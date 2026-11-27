@@ -336,7 +336,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.SpaceBefore = 14
                 sel.ParagraphFormat.SpaceAfter = 6
                 sel.ParagraphFormat.KeepWithNext = True
-                sel.ParagraphFormat.PageBreakBefore = True
+                sel.ParagraphFormat.PageBreakBefore = (idx_block > 0)
                 sel.ParagraphFormat.Alignment = 1  # Centered
                 self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=self.font_size + 1.0, force_color=0)
                 sel.TypeParagraph()
@@ -753,10 +753,11 @@ class ULNWordRenderer(RendererBlocksMixin):
                 has_next_opt = self.is_in_multiple_choice_question(blocks, idx_block)
 
                 if getattr(self, "is_inside_num_container", False) and tag != "PIC_GRID":
+                    has_next_subline = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag in ("P1", "P2"))
                     sel.ParagraphFormat.SpaceBefore = 0
                     sel.ParagraphFormat.SpaceAfter = 0
                     sel.ParagraphFormat.LineSpacing = self.font_size * 1.16
-                    sel.ParagraphFormat.KeepWithNext = False
+                    sel.ParagraphFormat.KeepWithNext = bool(has_next_opt or has_next_subline)
                 elif is_dlg_speaker:
                     sel.ParagraphFormat.SpaceBefore = 1
                     sel.ParagraphFormat.SpaceAfter = 2 if has_next_dlg else 6
@@ -971,12 +972,15 @@ class ULNWordRenderer(RendererBlocksMixin):
                         g_cols, g_len = self.compute_group_option_params(consecutive_opts, printable_width_cm)
                         self.current_group_opt_cols = g_cols
                         self.current_group_max_item_len = g_len
+                        if hasattr(self, "compute_group_opt_start_cm"):
+                            self.current_group_opt_start_cm = self.compute_group_opt_start_cm(consecutive_opts)
 
                 self.render_opt(sel, doc, word, block, printable_width_cm)
 
                 if (idx_block + 1 >= len(blocks) or blocks[idx_block + 1].tag != "OPT") and not self.is_first_question_in_num_block:
                     self.current_group_opt_cols = None
                     self.current_group_max_item_len = None
+                    self.current_group_opt_start_cm = None
 
             elif tag == "QUOTE":
                 raw_c = block.content.strip()
@@ -1022,8 +1026,9 @@ class ULNWordRenderer(RendererBlocksMixin):
                     sel.TypeParagraph()
 
             try:
-                sel = word.Selection
-                word.ActiveWindow.ScrollIntoView(sel.Range, True)
+                if word.Visible:
+                    sel = word.Selection
+                    word.ActiveWindow.ScrollIntoView(sel.Range, True)
             except Exception:
                 pass
 

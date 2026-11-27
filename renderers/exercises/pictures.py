@@ -174,7 +174,6 @@ class PicturesRendererMixin:
                 col_w_pt = cm_to_pt(slot_w_cm)
                 img_w_pt = min(col_w_pt - 10.0, cm_to_pt(3.6))
 
-                from renderer_utils import extract_question_prefix_and_body
                 clean_content = re.sub(r'\[PIC(?::[^\]]*)?\]', '', child.content, flags=re.IGNORECASE).strip()
                 _pref, _delim, q_num_ext, body_ext = extract_question_prefix_and_body(clean_content)
                 num_part = q_num_ext if q_num_ext is not None else str(global_idx + 1)

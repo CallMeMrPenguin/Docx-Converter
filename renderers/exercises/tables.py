@@ -1,14 +1,136 @@
 import os
 import re
+import math
 from typing import Optional, List
 from core.models import ULNBlock, PicInfo
 from core.parser import parse_inline_spans, parse_pic_tag
 from renderers.utils import extract_question_prefix_and_body
 from renderers.common.units_and_colors import cm_to_pt
+from renderers.common.typography import get_gdi_text_measurer
 
 
 class TableRendererMixin:
     """Renders bordered data grid tables ([TABLE]) and floating side-diagram MCQs."""
+
+    _CENTER_HEADER_KEYWORDS = {
+        "stt", "no", "no.", "#", "từ loại", "loại từ", "pos", "part of speech",
+        "word form", "điểm", "score", "đáp án", "key", "answer", "kết quả",
+        "thứ tự", "số thứ tự",
+    }
+
+    def compute_optimal_table_col_widths(self, doc, tdata, printable_width_cm: float) -> List[float]:
+        """
+        Computes GDI content-aware column widths (in pt).
+        Compact tables use snug content-fitted widths centered on the page;
+        multi-column vocabulary/grammar tables lock narrow columns tightly and
+        distribute remaining width proportionally across text-heavy columns.
+        """
+        num_cols = max(len(r.cells) for r in tdata.rows)
+        printable_width_pt = cm_to_pt(printable_width_cm)
+        if num_cols <= 1:
+            return [printable_width_pt]
+
+        font_name = getattr(self, "font_name", "Times New Roman")
+        font_size = getattr(self, "font_size", 12.0)
+        measurer = get_gdi_text_measurer()
+        cell_pad_pt = cm_to_pt(0.65)
+        min_floor_pt = cm_to_pt(1.2)
+
+        header_w = [min_floor_pt] * num_cols
+        max_data_w = [min_floor_pt] * num_cols
+        longest_word_w = [min_floor_pt] * num_cols
+
+        for r_idx, row in enumerate(tdata.rows):
+            for c_idx, cell in enumerate(row.cells):
+                if c_idx >= num_cols:
+                    break
+                clean_txt = self.strip_markup_for_measurement(cell.content) if hasattr(self, "strip_markup_for_measurement") else cell.content.strip()
+                if not clean_txt:
+                    continue
+                is_hdr = (r_idx == 0 and cell.is_header)
+                w_pt = measurer.measure_text_pt(clean_txt, font_name=font_name, font_size_pt=font_size, is_bold=is_hdr) * (1.08 if is_hdr else 1.05) + cell_pad_pt
+                if is_hdr:
+                    header_w[c_idx] = max(header_w[c_idx], w_pt)
+                else:
+                    max_data_w[c_idx] = max(max_data_w[c_idx], w_pt)
+                    for word in clean_txt.split():
+                        ww_pt = measurer.measure_text_pt(word, font_name=font_name, font_size_pt=font_size, is_bold=False) * 1.05 + cell_pad_pt
+                        longest_word_w[c_idx] = max(longest_word_w[c_idx], ww_pt)
+
+        natural_w = [max(header_w[c], max_data_w[c], min_floor_pt) for c in range(num_cols)]
+        min_w = [max(header_w[c], min(longest_word_w[c], cm_to_pt(4.5)), min_floor_pt) for c in range(num_cols)]
+
+        # Snug-width mode for compact tables (e.g. -s / -es verb tables)
+        snug_pad = cm_to_pt(0.75)
+        snug_widths = [w + snug_pad for w in natural_w]
+        if sum(snug_widths) <= printable_width_pt * 0.85 and max(natural_w) <= printable_width_pt * 0.42:
+            return snug_widths
+
+        # Full-width content-weighted mode: lock compact columns, distribute remainder
+        equal_share_pt = printable_width_pt / float(num_cols)
+        locked = {}
+        flex_indices = []
+        for c in range(num_cols):
+            if natural_w[c] <= equal_share_pt * 0.85:
+                locked[c] = max(min_w[c], natural_w[c])
+            else:
+                flex_indices.append(c)
+
+        if not flex_indices:
+            total = sum(natural_w)
+            return [w * (printable_width_pt / total) for w in natural_w]
+
+        used_locked = sum(locked.values())
+        remaining_pt = max(sum(min_w[c] for c in flex_indices), printable_width_pt - used_locked)
+        weights = [math.sqrt(max(12.0, natural_w[c])) for c in flex_indices]
+        weight_sum = sum(weights) or 1.0
+
+        widths = [0.0] * num_cols
+        for c, w in locked.items():
+            widths[c] = w
+        for idx_f, c in enumerate(flex_indices):
+            widths[c] = max(min_w[c], remaining_pt * (weights[idx_f] / weight_sum))
+
+        # Normalize flex columns so total table width equals printable_width_pt
+        flex_total = sum(widths[c] for c in flex_indices)
+        target_flex_total = printable_width_pt - used_locked
+        if flex_total > 0 and target_flex_total > 0:
+            scale = target_flex_total / flex_total
+            for c in flex_indices:
+                widths[c] = widths[c] * scale
+
+        return widths
+
+    def compute_table_col_alignments(self, tdata, num_cols: int) -> List[int]:
+        """Determines Word paragraph alignment (0=Left, 1=Center, 2=Right) per column for data cells."""
+        align_map = {"left": 0, "center": 1, "right": 2}
+        alignments = [0] * num_cols
+        short_token_pat = re.compile(r'^(?:\d+[\.\)]?|[ivxlcdmIVXLCDM]+|[a-zA-Z]{1,4}(?:\.[a-zA-Z]{1,3})?|[A-D]|[/\\][^/\\]{1,5}[/\\])$')
+
+        has_header_row = bool(tdata.rows and tdata.rows[0].is_header)
+        data_rows = tdata.rows[1:] if has_header_row else tdata.rows
+
+        for c in range(num_cols):
+            if has_header_row and c < len(tdata.rows[0].cells):
+                hdr_cell = tdata.rows[0].cells[c]
+                if hdr_cell.align in align_map:
+                    alignments[c] = align_map[hdr_cell.align]
+                    continue
+                hdr_txt = re.sub(r'\s+', ' ', hdr_cell.content.strip().lower())
+                if hdr_txt in self._CENTER_HEADER_KEYWORDS:
+                    alignments[c] = 1
+                    continue
+
+            col_vals = []
+            for row in data_rows:
+                if c < len(row.cells):
+                    val = row.cells[c].content.strip()
+                    if val:
+                        col_vals.append(val)
+            if col_vals and all(len(v) <= 6 and short_token_pat.match(v) for v in col_vals):
+                alignments[c] = 1
+
+        return alignments
 
     def render_table(self, sel, doc, block_or_tdata, printable_width_cm: float, idx_block: int = 0, blocks: Optional[List[ULNBlock]] = None, **kwargs):
         """
@@ -74,7 +196,7 @@ class TableRendererMixin:
                 is_opt_line = bool(re.match(r'^\s*\*?\*?[A-Da-d][\.\)]', txt_line)) or (idx_r >= 1 and len(text_rows) >= 3)
                 left_ind_cm = 0.5 if is_opt_line else 0.0
 
-                from renderer_utils import extract_question_prefix_and_body
+                from renderers.utils import extract_question_prefix_and_body
                 pref_c, delim_c, q_num_c, clean_txt = extract_question_prefix_and_body(txt_line) if idx_r == 0 else (None, None, None, txt_line)
 
                 if q_num_c is not None and clean_txt.strip():
@@ -200,6 +322,10 @@ class TableRendererMixin:
 
         tbl = doc.Tables.Add(Range=p_table_anchor, NumRows=num_rows, NumColumns=num_cols)
         tbl.AllowAutoFit = False
+        try:
+            tbl.Rows.Alignment = 1  # wdAlignRowCenter = 1 (center entire table on page)
+        except Exception:
+            pass
 
         if tdata.borderless:
             tbl.Borders.Enable = False
@@ -214,12 +340,28 @@ class TableRendererMixin:
             except Exception:
                 pass
 
-        col_w_pt = cm_to_pt(printable_width_cm) / max(1, num_cols)
+        col_widths_pt = self.compute_optimal_table_col_widths(doc, tdata, printable_width_cm)
+        col_alignments = self.compute_table_col_alignments(tdata, num_cols)
+
+        try:
+            tbl.PreferredWidthType = 3  # wdPreferredWidthPoints = 3
+            tbl.PreferredWidth = sum(col_widths_pt)
+        except Exception:
+            pass
+
         for col_idx in range(1, num_cols + 1):
+            w_pt = col_widths_pt[col_idx - 1]
             try:
-                tbl.Columns(col_idx).Width = col_w_pt
+                tbl.Columns(col_idx).PreferredWidthType = 3
+                tbl.Columns(col_idx).PreferredWidth = w_pt
+                tbl.Columns(col_idx).Width = w_pt
             except Exception:
-                pass
+                for r_i in range(1, num_rows + 1):
+                    try:
+                        tbl.Cell(r_i, col_idx).PreferredWidthType = 3
+                        tbl.Cell(r_i, col_idx).Width = w_pt
+                    except Exception:
+                        pass
 
         try:
             tbl.TopPadding = cm_to_pt(0.15)
@@ -229,10 +371,28 @@ class TableRendererMixin:
         except Exception:
             pass
 
+        # Batch-format entire table range once instead of repeating COM calls per cell
         try:
             tbl.Range.ListFormat.RemoveNumbers()
         except Exception:
             pass
+        try:
+            self.apply_font_family(tbl.Range.Font, font_name, font_size)
+            tbl.Range.ParagraphFormat.SpaceBefore = 0
+            tbl.Range.ParagraphFormat.SpaceAfter = 0
+            tbl.Range.ParagraphFormat.LineSpacingRule = 0
+            tbl.Range.Cells.VerticalAlignment = 1  # wdCellAlignVerticalCenter = 1
+        except Exception:
+            pass
+
+        if tdata.rows and tdata.rows[0].is_header:
+            try:
+                tbl.Rows(1).HeadingFormat = -1  # Repeat header row across page breaks
+            except Exception:
+                pass
+
+        align_map = {"left": 0, "center": 1, "right": 2}
+        plain_special_pat = re.compile(r'<(?:blank|BLANK)>|\[(?:blank|BLANK)\]|\[PIC|#\d+')
 
         for r_idx, row_obj in enumerate(tdata.rows, 1):
             try:
@@ -241,7 +401,7 @@ class TableRendererMixin:
                 pass
             try:
                 tbl.Rows(r_idx).HeightRule = 1  # wdRowHeightAtLeast = 1
-                tbl.Rows(r_idx).Height = cm_to_pt(0.70)
+                tbl.Rows(r_idx).Height = cm_to_pt(0.68)
             except Exception:
                 pass
 
@@ -249,26 +409,33 @@ class TableRendererMixin:
                 if c_idx > num_cols:
                     break
                 cell = tbl.Cell(r_idx, c_idx)
-                try:
-                    cell.VerticalAlignment = 1  # wdCellAlignVerticalCenter = 1
-                except Exception:
-                    pass
                 cell_range = cell.Range
+
+                target_align = align_map[cell_obj.align] if cell_obj.align in align_map else (1 if cell_obj.is_header else col_alignments[c_idx - 1])
                 try:
-                    cell_range.ListFormat.RemoveNumbers()
+                    cell_range.ParagraphFormat.Alignment = target_align
                 except Exception:
                     pass
-                self.apply_font_family(cell_range.Font, font_name, font_size)
-                cell_range.ParagraphFormat.SpaceBefore = 0
-                cell_range.ParagraphFormat.SpaceAfter = 0
-                cell_range.ParagraphFormat.LineSpacingRule = 0
-                cell_range.ParagraphFormat.Alignment = 1 if cell_obj.is_header else 0
 
                 cell_txt = cell_obj.content.strip()
-                if re.match(r'^\s*(?:_{2,}|<blank>|\[BLANK\])\s*$', cell_txt, re.IGNORECASE):
+                if not cell_txt or re.match(r'^\s*(?:_{2,}|<blank>|\[BLANK\])\s*$', cell_txt, re.IGNORECASE):
                     continue
 
-                if cell_obj.spans:
+                is_simple_plain = (
+                    len(cell_obj.spans) == 1
+                    and not cell_obj.spans[0].italic
+                    and not cell_obj.spans[0].underline
+                    and not cell_obj.spans[0].color
+                    and not cell_obj.spans[0].bg_color
+                    and not cell_obj.spans[0].uppercase
+                    and (cell_obj.spans[0].bold == cell_obj.is_header)
+                    and not plain_special_pat.search(cell_txt)
+                )
+
+                if is_simple_plain or not cell_obj.spans:
+                    cell_range.Font.Bold = 1 if cell_obj.is_header else 0
+                    cell_range.Text = cell_obj.spans[0].text if cell_obj.spans else cell_txt
+                else:
                     cell_range.Select()
                     cell_sel = doc.Application.Selection
                     try:
@@ -276,9 +443,6 @@ class TableRendererMixin:
                     except Exception:
                         pass
                     self.write_inline_spans(cell_sel, cell_obj.spans, default_bold=cell_obj.is_header)
-                else:
-                    cell_range.Bold = 1 if cell_obj.is_header else 0
-                    cell_range.Text = cell_txt
 
         try:
             tbl_end = tbl.Range.End
@@ -295,6 +459,13 @@ class TableRendererMixin:
                 sel.Range.ListFormat.RemoveNumbers()
             except Exception:
                 pass
+            # Prevent Word COM from merging consecutive [TABLE] blocks
+            if blocks and idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag == "TABLE":
+                sel.ParagraphFormat.SpaceBefore = 4
+                sel.ParagraphFormat.SpaceAfter = 4
+                sel.Font.Size = 6
+                sel.TypeParagraph()
+                sel.Font.Size = font_size
         except Exception:
             try:
                 tbl.Select()

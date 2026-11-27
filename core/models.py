@@ -24,6 +24,7 @@ class ULNTableCell:
     content: str
     is_header: bool = False
     spans: List[InlineSpan] = field(default_factory=list)
+    align: Optional[str] = None  # "left", "center", "right"
 
 @dataclass
 class ULNTableRow:
