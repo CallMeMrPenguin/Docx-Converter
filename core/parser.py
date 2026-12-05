@@ -108,6 +108,10 @@ def parse_inline_spans(
                     color = mod.split(':', 1)[1].strip()
                 elif mod.startswith('bg:'):
                     bg_color = mod.split(':', 1)[1].strip()
+                elif mod in ['hl', 'highlight']:
+                    bg_color = 'yellow'
+                elif mod.startswith('hl:'):
+                    bg_color = mod.split(':', 1)[1].strip() or 'yellow'
 
             spans.append(InlineSpan(
                 text=ann_txt,
@@ -267,17 +271,37 @@ class ULNParser:
                         grid_children.append(ULNBlock(tag="PIC_ITEM", content=g_clean, spans=g_spans, pic=pic_info))
             blocks.append(ULNBlock(tag="PIC_GRID", children=grid_children))
 
+        def _extract_block_alignment(raw_s: str):
+            """Extracts optional leading/trailing {align:center|right|left|justify} or {center|right|left|justify}."""
+            if not raw_s:
+                return None, raw_s
+            m_lead = re.match(r'^\s*\{(?:align:)?(left|center|right|justify)\}\s*(.*)$', raw_s, re.IGNORECASE | re.DOTALL)
+            if m_lead:
+                return m_lead.group(1).lower(), m_lead.group(2).strip()
+            m_trail = re.match(r'^(.*?)\s*\{(?:align:)?(left|center|right|justify)\}\s*$', raw_s, re.IGNORECASE | re.DOTALL)
+            if m_trail:
+                return m_trail.group(2).lower(), m_trail.group(1).strip()
+            return None, raw_s
+
         def flush_quote(q_lines: List[str]):
             for q_l in q_lines:
                 clean_l = q_l.strip()
                 if clean_l:
-                    m_sub = re.match(r'^\s*\[(P0|P1|P2|INS)\]\s*(.*)$', clean_l, flags=re.IGNORECASE)
+                    m_sub = re.match(r'^\s*\[(P0|P1|P2|INS|CENTER|RIGHT|LEFT|JUSTIFY)\]\s*(.*)$', clean_l, flags=re.IGNORECASE)
                     if m_sub:
-                        s_tag = m_sub.group(1).upper()
-                        body_c = m_sub.group(2).strip()
-                        blocks.append(ULNBlock(tag="QUOTE", content=body_c, sub_tag=s_tag, spans=parse_inline_spans(body_c)))
+                        raw_sub = m_sub.group(1).upper()
+                        body_raw = m_sub.group(2).strip()
+                        if raw_sub in ("CENTER", "RIGHT", "LEFT", "JUSTIFY"):
+                            s_tag = "P0"
+                            q_align = raw_sub.lower()
+                            body_c = body_raw
+                        else:
+                            s_tag = raw_sub
+                            q_align, body_c = _extract_block_alignment(body_raw)
+                        blocks.append(ULNBlock(tag="QUOTE", content=body_c, sub_tag=s_tag, align=q_align, spans=parse_inline_spans(body_c)))
                     else:
-                        blocks.append(ULNBlock(tag="QUOTE", content=clean_l, sub_tag=None, spans=parse_inline_spans(clean_l)))
+                        q_align, body_c = _extract_block_alignment(clean_l)
+                        blocks.append(ULNBlock(tag="QUOTE", content=body_c, sub_tag=None, align=q_align, spans=parse_inline_spans(body_c)))
 
         for line in lines:
             trimmed = line.strip()
@@ -438,17 +462,23 @@ class ULNParser:
             if not trimmed:
                 continue
 
-            tag_match = re.match(r'^\[(H1|H2|H3|H4|H5|H6|P0|P1|P2|TAB\d*|PIC|INS)\]\s*(.*)$', trimmed, re.IGNORECASE)
+            tag_match = re.match(r'^\[(H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS)\]\s*(.*)$', trimmed, re.IGNORECASE)
 
             if tag_match:
                 tag = tag_match.group(1).upper()
                 rest_content = tag_match.group(2)
+                block_align = None
+                if tag in ("CENTER", "RIGHT", "LEFT", "JUSTIFY"):
+                    block_align = tag.lower()
+                    tag = "P0"
 
                 if tag == "INS":
                     tag = "P0"
+                    ex_align, rest_content = _extract_block_alignment(rest_content)
+                    block_align = block_align or ex_align
                     spans = parse_inline_spans(rest_content, default_instruction=True)
                     pic_info = parse_pic_tag(rest_content)
-                    blocks.append(ULNBlock(tag=tag, content=rest_content, spans=spans, pic=pic_info, is_instruction=True))
+                    blocks.append(ULNBlock(tag=tag, content=rest_content, spans=spans, pic=pic_info, is_instruction=True, align=block_align))
 
                 elif tag.startswith("TAB"):
                     parts = split_bracket_safe_columns(rest_content)
@@ -495,19 +525,22 @@ class ULNParser:
                     blocks.append(ULNBlock(tag="PIC", pic=pic_info))
 
                 else:
+                    ex_align, rest_content = _extract_block_alignment(rest_content)
+                    block_align = block_align or ex_align
                     spans = parse_inline_spans(rest_content)
                     pic_info = parse_pic_tag(rest_content)
                     is_ins = any(s.is_instruction for s in spans) or bool(re.search(r'\[ins\]', rest_content, re.IGNORECASE))
-                    blocks.append(ULNBlock(tag=tag, content=rest_content, spans=spans, pic=pic_info, is_instruction=is_ins))
+                    blocks.append(ULNBlock(tag=tag, content=rest_content, spans=spans, pic=pic_info, is_instruction=is_ins, align=block_align))
 
             else:
                 pic_info = parse_pic_tag(trimmed)
                 if pic_info and trimmed.upper().startswith("[PIC:"):
                     blocks.append(ULNBlock(tag="PIC", pic=pic_info))
                 else:
-                    spans = parse_inline_spans(trimmed)
-                    is_ins = any(s.is_instruction for s in spans) or bool(re.search(r'\[ins\]', trimmed, re.IGNORECASE))
-                    blocks.append(ULNBlock(tag="P0", content=trimmed, spans=spans, pic=pic_info, is_instruction=is_ins))
+                    block_align, trimmed_clean = _extract_block_alignment(trimmed)
+                    spans = parse_inline_spans(trimmed_clean)
+                    is_ins = any(s.is_instruction for s in spans) or bool(re.search(r'\[ins\]', trimmed_clean, re.IGNORECASE))
+                    blocks.append(ULNBlock(tag="P0", content=trimmed_clean, spans=spans, pic=pic_info, is_instruction=is_ins, align=block_align))
 
         # ── CRITICAL RECOVERY FOR UNCLOSED CONTAINERS AT END OF FILE ──
         if in_pic_grid and pic_grid_lines:

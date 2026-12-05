@@ -337,7 +337,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.SpaceAfter = 6
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = (idx_block > 0)
-                sel.ParagraphFormat.Alignment = 1  # Centered
+                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 1)
                 self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=self.font_size + 1.0, force_color=0)
                 sel.TypeParagraph()
                 sel.ParagraphFormat.PageBreakBefore = False
@@ -354,11 +354,12 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.SpaceAfter = 4
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = False
-                sel.ParagraphFormat.Alignment = 0  # Left
+                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
                 self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, force_color=0)
                 sel.TypeParagraph()
                 sel.ParagraphFormat.KeepWithNext = False
                 sel.ParagraphFormat.PageBreakBefore = False
+                sel.ParagraphFormat.Alignment = 0
 
             elif tag == "H3":
                 try:
@@ -371,13 +372,14 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.SpaceAfter = 4
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = False
-                sel.ParagraphFormat.Alignment = 0  # Left
+                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
                 for s in block.spans:
                     s.text = apply_title_case_to_text(s.text)
                 self.write_inline_spans(sel, block.spans, default_bold=True, force_color=0)
                 sel.TypeParagraph()
                 sel.ParagraphFormat.KeepWithNext = False
                 sel.ParagraphFormat.PageBreakBefore = False
+                sel.ParagraphFormat.Alignment = 0
 
             elif tag == "H4":
                 try:
@@ -469,7 +471,8 @@ class ULNWordRenderer(RendererBlocksMixin):
                     sel.ParagraphFormat.SpaceBefore = 6
                     sel.ParagraphFormat.SpaceAfter = 4
                     sel.ParagraphFormat.KeepWithNext = False
-                sel.ParagraphFormat.Alignment = 0
+                p0_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
+                sel.ParagraphFormat.Alignment = p0_align
 
                 blank_symbol_match = re.match(r'^\s*(?:_{3,}|<(?:blank|BLANK)>|\[(?:blank|BLANK)\])\s*([?\.\!:,;]?)\s*$', block.content, re.IGNORECASE)
                 trailing_pic_match = re.search(r'\s*(\[PIC(?::[^\]]+)?\])\s*$', block.content, re.IGNORECASE)
@@ -730,6 +733,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                         body_spans = parse_inline_spans(body_text)
                         self.write_inline_spans(sel, body_spans)
                         sel.TypeParagraph()
+                        sel.ParagraphFormat.Alignment = 0
 
             elif tag in ["P1", "P2"]:
                 pref, delim, q_num, content_to_render = extract_question_prefix_and_body(block.content)
@@ -768,7 +772,10 @@ class ULNWordRenderer(RendererBlocksMixin):
                     sel.ParagraphFormat.SpaceAfter = 3
                     sel.ParagraphFormat.KeepWithNext = False
 
-                sel.ParagraphFormat.Alignment = 0
+                p1_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
+                if p1_align in (1, 2):
+                    left_indent_cm = 0.0
+                sel.ParagraphFormat.Alignment = p1_align
 
                 items = split_line_into_option_items(content_to_render)
                 blank_symbol_match = re.match(r'^\s*(?:_{3,}|<(?:blank|BLANK)>|\[(?:blank|BLANK)\])\s*([?\.\!:,;]?)\s*$', content_to_render, re.IGNORECASE)
@@ -914,6 +921,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                             c_spans = parse_inline_spans(content_to_render)
                             self.write_inline_spans(sel, c_spans)
                             sel.TypeParagraph()
+                            sel.ParagraphFormat.Alignment = 0
 
             elif tag == "TABLE":
                 if block.table_data:
@@ -986,8 +994,9 @@ class ULNWordRenderer(RendererBlocksMixin):
             elif tag == "QUOTE":
                 raw_c = block.content.strip()
                 sub = getattr(block, "sub_tag", None)
+                q_align_str = (getattr(block, "align", None) or "").lower()
 
-                if sub == "P0":
+                if sub == "P0" or q_align_str in ("center", "right"):
                     is_p0_title = True
                 elif sub in ("P1", "P2"):
                     is_p0_title = False
@@ -995,14 +1004,16 @@ class ULNWordRenderer(RendererBlocksMixin):
                     is_p0_title = (len(raw_c) <= 70 and (raw_c.startswith('*') or raw_c.startswith('**') or raw_c.startswith('_')))
 
                 space_before_quote = 14 if (self.last_rendered_tag == "BOX") else (6 if is_p0_title else 0)
+                default_q_align = 0 if is_p0_title else 3
+                resolved_q_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get(q_align_str, default_q_align)
 
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.RightIndent = 0
-                sel.ParagraphFormat.FirstLineIndent = 0 if is_p0_title else cm_to_pt(0.75)
+                sel.ParagraphFormat.FirstLineIndent = 0 if (is_p0_title or resolved_q_align in (1, 2)) else cm_to_pt(0.75)
                 sel.ParagraphFormat.SpaceBefore = space_before_quote
                 sel.ParagraphFormat.SpaceAfter = 3 if is_p0_title else 4
-                sel.ParagraphFormat.KeepWithNext = is_p0_title
-                sel.ParagraphFormat.Alignment = 0 if is_p0_title else 3
+                sel.ParagraphFormat.KeepWithNext = is_p0_title and (resolved_q_align != 2)
+                sel.ParagraphFormat.Alignment = resolved_q_align
 
                 self.write_inline_spans(sel, block.spans, default_italic=False)
                 sel.TypeParagraph()
@@ -1010,6 +1021,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
                 sel.ParagraphFormat.KeepWithNext = False
+                sel.ParagraphFormat.Alignment = 0
 
             elif tag == "PIC":
                 if block.pic:

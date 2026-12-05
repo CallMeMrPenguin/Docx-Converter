@@ -15,6 +15,7 @@ class InlineWriterMixin:
         font_name = getattr(self, "font_name", "Times New Roman")
         instruction_color = getattr(self, "instruction_color", None)
         question_color = getattr(self, "question_color", None)
+        hl_ranges = []
 
         for idx, span in enumerate(spans):
             text = span.text
@@ -58,11 +59,7 @@ class InlineWriterMixin:
             else:
                 f.Color = 0
 
-            if span.bg_color:
-                try:
-                    sel.Range.HighlightColorIndex = HIGHLIGHT_NAME_TO_INDEX.get(span.bg_color.lower(), 7)
-                except Exception:
-                    pass
+            start_pos = sel.Range.Start if span.bg_color else None
 
             # Standardize excessive underscores (>45) to an optimal blank line length
             if re.match(r'^_{30,}$', text):
@@ -108,6 +105,18 @@ class InlineWriterMixin:
                         sel.TypeText(part.upper() if is_upper else part)
             else:
                 sel.TypeText(text.upper() if is_upper else text)
+
+            if span.bg_color and start_pos is not None:
+                end_pos = sel.Range.End
+                if end_pos > start_pos:
+                    hl_ranges.append((start_pos, end_pos, span.bg_color.lower()))
+
+        for hl_start, hl_end, hl_name in hl_ranges:
+            try:
+                rng_hl = sel.Document.Range(hl_start, hl_end)
+                rng_hl.HighlightColorIndex = HIGHLIGHT_NAME_TO_INDEX.get(hl_name, 7)
+            except Exception:
+                pass
 
         try:
             f.Underline = 0

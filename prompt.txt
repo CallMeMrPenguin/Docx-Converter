@@ -66,6 +66,12 @@ All headings automatically have `KeepWithNext = True` in MS Word so they never g
 
 - [P2] : Sub-sub-question / Sub-option Level 2 (Left Indent: 1.0 cm, e.g., "i)", "ii)", "1)")
 
+- [CENTER] / [RIGHT] / [LEFT] / {align:center|right|left|justify} : Explicit Paragraph Alignment Classes
+  - `[CENTER]` : Centered paragraph (0 cm indent, `Alignment = Center`). Use for exam subtitles/mã đề, reading passage titles inside `[QUOTE]`, and `**THE END**` at the bottom of tests.
+  - `[RIGHT]` : Flush-right paragraph (0 cm indent, `Alignment = Right`). Use for reading passage source attributions (`[RIGHT] *(Source: Adapted from ...)*`), dates, or signatures.
+  - `[LEFT]` : Explicit flush-left paragraph.
+  - Inline modifier `{align:center}`, `{align:right}`, `{align:left}`, `{align:justify}` can also be placed at the start or end of any `[H1]`–`[H6]`, `[P0]`–`[P2]`, or `[QUOTE]` line.
+
 - [NUM] ... [/NUM] : Auto-Numbering Container for sequential exercise questions.
   - MANDATORY MANDATE: Wrap ANY set of numbered exercise questions inside `[NUM] ... [/NUM]`. This applies to Multiple Choice, Sentence Transformation, 2-Column Matching, Speaking Dialogues, and Fill-in-the-blank exercises.
   - Inside `[NUM]`, ALWAYS write question numbers using `#N` placeholders (e.g. `#1.`, `#2.`, `Question #1`, `Câu #1:`).
@@ -160,6 +166,7 @@ Apply these syntax rules directly inside strings:
 - [text]{upper}     -> Uppercase / Small Caps formatting
 - [text]{color:NAME}-> Text color (e.g., [red]{color:red}, [#FF0000]{color:#FF0000})
 - [text]{bg:NAME}   -> Background highlight / Fill color (e.g., [key word]{bg:yellow})
+- [text]{u,hl} / [text]{u,b,hl} -> Underlined + Yellow Highlighted (and optionally Bold) — MANDATORY for target synonym / antonym / meaning vocabulary words inside Reading Comprehension passages!
 
 IMPORTANT: Do NOT manually wrap option letters (A., B., C., D.) in bold `**...**` inside [OPT] blocks. The compiler handles that automatically.
 

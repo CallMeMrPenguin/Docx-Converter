@@ -52,3 +52,4 @@ class ULNBlock:
     children: List['ULNBlock'] = field(default_factory=list)
     is_instruction: bool = False
     sub_tag: Optional[str] = None
+    align: Optional[str] = None  # "left", "center", "right", "justify"
