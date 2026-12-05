@@ -70,19 +70,25 @@ def extract_question_prefix_and_body(text: str) -> Tuple[Optional[str], Optional
 
     body = raw_body.strip()
     if body:
-        if '**' in lead_tags and re.search(r'\*\*(?:\[\/(?:ins|b|i|u|hl)\])*$', body) and not re.match(r'^(?:\[(?:ins|b|i|u|hl)\])*\*\*', body):
-            m_lead = re.match(r'^(?:\[(?:ins|b|i|u|hl)\])+', body, re.IGNORECASE)
-            if m_lead:
-                body = body[:m_lead.end()] + '**' + body[m_lead.end():]
-            else:
-                body = '**' + body
+        if '**' in lead_tags:
+            if body.startswith('**'):
+                body = body[2:].lstrip()
+            elif body.count('**') % 2 == 1:
+                m_lead = re.match(r'^(?:\[(?:ins|b|i|u|hl)\])+', body, re.IGNORECASE)
+                if m_lead:
+                    body = body[:m_lead.end()] + '**' + body[m_lead.end():]
+                else:
+                    body = '**' + body
 
-        if '*' in lead_tags and not ('**' in lead_tags) and re.search(r'\*(?:\[\/(?:ins|b|i|u|hl)\])*$', body) and not re.match(r'^(?:\[(?:ins|b|i|u|hl)\])*\*', body):
-            m_lead = re.match(r'^(?:\[(?:ins|b|i|u|hl)\])+', body, re.IGNORECASE)
-            if m_lead:
-                body = body[:m_lead.end()] + '*' + body[m_lead.end():]
-            else:
-                body = '*' + body
+        if '*' in lead_tags and not ('**' in lead_tags):
+            if body.startswith('*') and not body.startswith('**'):
+                body = body[1:].lstrip()
+            elif body.replace('**', '').count('*') % 2 == 1:
+                m_lead = re.match(r'^(?:\[(?:ins|b|i|u|hl)\])+', body, re.IGNORECASE)
+                if m_lead:
+                    body = body[:m_lead.end()] + '*' + body[m_lead.end():]
+                else:
+                    body = '*' + body
 
         for tag in ['ins', 'b', 'i', 'u', 'hl']:
             open_t = f'[{tag}]'
