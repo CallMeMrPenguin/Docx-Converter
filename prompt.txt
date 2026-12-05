@@ -166,7 +166,7 @@ Apply these syntax rules directly inside strings:
 - [text]{upper}     -> Uppercase / Small Caps formatting
 - [text]{color:NAME}-> Text color (e.g., [red]{color:red}, [#FF0000]{color:#FF0000})
 - [text]{bg:NAME}   -> Background highlight / Fill color (e.g., [key word]{bg:yellow})
-- [text]{u,hl} / [text]{u,b,hl} -> Underlined + Yellow Highlighted (and optionally Bold) — MANDATORY for target synonym / antonym / meaning vocabulary words inside Reading Comprehension passages!
+- [text]{b,u} / [text]{u,b} -> Bold + Underlined - MANDATORY for target synonym / antonym / meaning vocabulary words inside Reading Comprehension passages and their question stems (e.g., [concentrate]{b,u}).
 
 IMPORTANT: Do NOT manually wrap option letters (A., B., C., D.) in bold `**...**` inside [OPT] blocks. The compiler handles that automatically.
 

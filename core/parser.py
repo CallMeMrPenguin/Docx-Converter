@@ -109,7 +109,7 @@ def parse_inline_spans(
                 elif mod.startswith('bg:'):
                     bg_color = mod.split(':', 1)[1].strip()
                 elif mod in ['hl', 'highlight']:
-                    bg_color = 'yellow'
+                    bold = True
                 elif mod.startswith('hl:'):
                     bg_color = mod.split(':', 1)[1].strip() or 'yellow'
 
