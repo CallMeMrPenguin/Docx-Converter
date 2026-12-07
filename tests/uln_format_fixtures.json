@@ -1,0 +1,872 @@
+{
+  "schema_version": "1.0",
+  "title": "ULN Exercise & Format Regression Fixture Suite",
+  "description": "Exhaustive benchmark and regression test suite covering every ULN block tag, inline style, alignment class, container, table, box, image, and exercise layout defined in prompt.txt, RULE.md, core/parser.py, and renderers/. Use individual entries by id to troubleshoot one renderer, or join all entries' uln_lines to stress-test full-document compilation speed and formatting parity.",
+  "source_rules": [
+    "prompt.txt",
+    "RULE.md",
+    "core/parser.py",
+    "core/models.py",
+    "renderers/base.py",
+    "renderers/common/inline_writer.py",
+    "renderers/exercises/boxes.py",
+    "renderers/exercises/containers.py",
+    "renderers/exercises/mcq_options.py",
+    "renderers/exercises/pictures.py",
+    "renderers/exercises/tab_columns.py",
+    "renderers/exercises/tables.py"
+  ],
+  "default_settings": {
+    "font_name": "Times New Roman",
+    "font_family": "Times New Roman",
+    "font_size": 11.5,
+    "margin_top": 1.4,
+    "margin_bottom": 1.4,
+    "margin_left": 1.6,
+    "margin_right": 1.5,
+    "question_prefix": "Question ",
+    "question_delim": ".",
+    "question_delimiter": ".",
+    "question_color": "Default (Black) #000000",
+    "option_color": "Default (Black) #000000",
+    "opt_color": "Default (Black) #000000",
+    "instruction_color": "Default (Black) #000000",
+    "enable_page_numbers": true,
+    "listen_esc": false
+  },
+  "sample_image_fallback": "test pic/tofu.jpg",
+  "global_invariants": {
+    "forbid_borderless_tables": true,
+    "forbidden_uln_substrings": [
+      "[TABLE: borderless]",
+      "[TABLE:borderless]"
+    ],
+    "tag_leak_regex": "\\[(?:P[0-2]|H[1-6]|CENTER|RIGHT|LEFT|JUSTIFY|NUM|OPT|BOX|WORDBANK|TABLE|TH|TR|TD|QUOTE|PIC_GRID|PIC_ITEM|TAB[2-4]?|INS|ins)\\b[^\\]]*\\]|\\[/(?:NUM|OPT|BOX|WORDBANK|TABLE|TH|TR|TD|QUOTE|PIC_GRID|ins)\\]",
+    "forbid_literal_double_asterisks_in_docx": true,
+    "forbid_literal_blank_token_in_docx": true,
+    "forbid_raw_pipes_in_docx_text": true,
+    "require_valid_zip_crc": true,
+    "require_embedded_custom_xml_uln": true
+  },
+  "exercises": [
+    {
+      "id": "headings_h1_to_h6",
+      "category": "block_tags",
+      "name": "Heading Hierarchy ([H1] - [H6])",
+      "rule_ref": "prompt.txt Section 1 (Heading Hierarchy)",
+      "renderer_targets": ["renderers/base.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[H1] **UNIT 1: LEISURE TIME - REGRESSION TEST**",
+        "[H2] **A. PHONETICS AND VOCABULARY**",
+        "[H3] **Grammar Review And Notes**",
+        "[H4] **Pronunciation of sounds /uː/ and /ʊ/**",
+        "[H5] Usage notes for regular verbs and adverbs",
+        "[H6] *Special exceptions to remember in exams*"
+      ],
+      "expected": {
+        "parsed_top_tags": ["H1", "H2", "H3", "H4", "H5", "H6"],
+        "docx_tables": 0,
+        "checks": [
+          "H1 uses Heading 1 style, centered, ALL UPPERCASE, bold, Base + 1.0pt, PageBreakBefore=True",
+          "H2 left-aligned, ALL UPPERCASE, bold",
+          "H3 left-aligned, bold, Title Case",
+          "H4 left-aligned, bold, Sentence case",
+          "H5 left-aligned, regular weight (not bold)",
+          "H6 left-aligned, italic",
+          "All H1-H6 have KeepWithNext=True"
+        ]
+      }
+    },
+    {
+      "id": "alignment_classes",
+      "category": "block_tags",
+      "name": "Explicit Paragraph Alignment Classes & Inline Modifiers",
+      "rule_ref": "prompt.txt Section 1 ([CENTER]/[RIGHT]/[LEFT]/{align:...})",
+      "renderer_targets": ["core/parser.py", "renderers/base.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[CENTER] **MÔN: TIẾNG ANH 8 - MÃ ĐỀ 001**",
+        "[CENTER] *Thời gian làm bài: 60 phút, không kể thời gian phát đề.*",
+        "[LEFT] Flush-left header note at 0 cm indent.",
+        "[RIGHT] *(Ha Noi, December 2026)*",
+        "[JUSTIFY] This justified paragraph verifies that explicit full-width justification wraps smoothly across both left and right page margins when multiple clauses appear on consecutive lines inside a single block.",
+        "[P0] {align:center} Inline leading center alignment modifier",
+        "[P0] Inline trailing right alignment modifier {align:right}",
+        "[P1] Indented paragraph with trailing justify modifier to check that indentation and justification coexist cleanly across long wrapped lines. {align:justify}"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "P0", "P0", "P0", "P0", "P0", "P0", "P1"],
+        "parsed_alignments": ["center", "center", "left", "right", "justify", "center", "right", "justify"],
+        "docx_tables": 0,
+        "checks": [
+          "No raw {align:...} text leaks into DOCX",
+          "w:jc values match center/left/right/both respectively"
+        ]
+      }
+    },
+    {
+      "id": "paragraph_hierarchy_and_ins",
+      "category": "block_tags",
+      "name": "Paragraph Indents ([P0]/[P1]/[P2]) & Instruction Class ([ins]/[INS])",
+      "rule_ref": "prompt.txt Section 1 ([P0], [P1], [P2], [ins])",
+      "renderer_targets": ["core/parser.py", "renderers/base.py", "renderers/common/inline_writer.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**I. Unclosed inline instruction directive for Exercise I.**",
+        "[P0] [ins]**II. Closed inline instruction directive.**[/ins] Plain trailing note.",
+        "[INS] **III. Standalone INS block-tag instruction heading.**",
+        "[P0] Level 0 paragraph at 0.0 cm left indent.",
+        "[P1] a) Level 1 sub-item at 0.5 cm left indent.",
+        "[P2] i) Level 2 sub-sub-item at 1.0 cm left indent."
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "P0", "P0", "P0", "P1", "P2"],
+        "docx_tables": 0,
+        "checks": [
+          "First 3 blocks flagged is_instruction=True",
+          "Closed [/ins] stops instruction color before 'Plain trailing note.'",
+          "No raw [ins] or [/ins] leaks in DOCX",
+          "Left indent increases P0 (0 cm) < P1 (0.5 cm) < P2 (1.0 cm)"
+        ]
+      }
+    },
+    {
+      "id": "inline_styles_and_colors",
+      "category": "inline_styles",
+      "name": "Inline Formatting, Colors, Highlights & Reading Target Words",
+      "rule_ref": "prompt.txt Section 2 (Inline Text Formatting)",
+      "renderer_targets": ["core/parser.py", "renderers/common/inline_writer.py", "renderers/common/units_and_colors.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] Plain text, **bold text**, *italic text*, and ***bold italic text*** in one line.",
+        "[P0] Nested styles: **bold with *italic inside* and back to bold** then normal.",
+        "[P0] Underlines: [e]{u}xciting, [ch]{u}ildren, [concentrate]{b,u}, [hospitable]{u,b}, and [foreign]{i,u}.",
+        "[P0] Uppercase transform: [transform to upper]{upper} next to lowercase.",
+        "[P0] Text colors: [named red]{color:red}, [named blue]{color:blue}, and [hex indigo]{color:#1E40AF}.",
+        "[P0] Highlight 2-pass zero-bleed check: before [yellow key]{bg:yellow} middle [cyan key]{hl:cyan} after (must NOT bleed onto trailing text)."
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "P0", "P0", "P0", "P0", "P0"],
+        "docx_tables": 0,
+        "has_word_highlight": true,
+        "expected_substrings": [
+          "TRANSFORM TO UPPER",
+          "concentrate",
+          "hospitable",
+          "yellow key",
+          "cyan key"
+        ],
+        "checks": [
+          "[concentrate]{b,u} and [hospitable]{u,b} render bold + underline with NO w:highlight",
+          "bg:yellow and hl:cyan highlight ONLY the target words (zero bleed to 'middle' or 'after')",
+          "Named colors and hex colors render exact RGB values"
+        ]
+      }
+    },
+    {
+      "id": "inline_tokens_and_blanks",
+      "category": "inline_styles",
+      "name": "Inline Number Tokens, Blanks & Underscore Normalization",
+      "rule_ref": "prompt.txt Section 3A & inline_writer.py",
+      "renderer_targets": ["renderers/common/inline_writer.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] Inline blanks: lowercase <blank> and uppercase [BLANK] render as clean underscore lines.",
+        "[P0] Inline numbered tokens: (1) <blank>, (#2) <blank>, [3] <blank>, [#4] <blank>, and #5. inline bold number.",
+        "[P0] Long underscore clamp: ____________________________________________________________"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "P0", "P0"],
+        "docx_tables": 0,
+        "checks": [
+          "No literal '<blank>' or '[BLANK]' in DOCX",
+          "(#2) and [#4] strip '#' and render bold '(2)' and '[4]'",
+          "60-char underscore run clamped to 35 underscores"
+        ]
+      }
+    },
+    {
+      "id": "ex_pronunciation_options_only",
+      "category": "phonetics",
+      "name": "Pronunciation MCQ (Options-Only + Empty #N Merge Edge Case)",
+      "rule_ref": "prompt.txt Section 1 ([OPT]) & Section 3C",
+      "renderer_targets": ["core/parser.py", "renderers/exercises/containers.py", "renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**I. Choose the word whose underlined part is pronounced differently from the rest.**",
+        "[NUM]",
+        "[OPT] #1. c[oo]{u}k | g[oo]{u}d | w[oo]{u}d | f[oo]{u}d [/OPT]",
+        "[OPT] #2. listen[ed]{u} | tutor[ed]{u} | enjoy[ed]{u} | decid[ed]{u} [/OPT]",
+        "[OPT] #3. [c]{u}ulture | [c]{u}ommunal | [c]{u}ostume | [g]{u}ong [/OPT]",
+        "[P0] #4.",
+        "[OPT] vill[a]{u}ge | c[a]{u}nal | tr[a]{u}dition | p[a]{u}goda [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "num_children_tags": ["OPT", "OPT", "OPT", "OPT"],
+        "docx_tables": 0,
+        "expected_opt_cols": 4,
+        "checks": [
+          "Empty '[P0] #4.' merges seamlessly into following [OPT]",
+          "Bold auto-generated A./B./C./D. aligned across 4 uniform tab columns",
+          "Exact letter groups underlined inside each word without spilling onto adjacent letters"
+        ]
+      }
+    },
+    {
+      "id": "ex_stress_and_odd_one_out",
+      "category": "phonetics",
+      "name": "Word Stress & Odd-One-Out MCQ (Options-Only 4-Column)",
+      "rule_ref": "prompt.txt Section 1 ([OPT] Options-Only)",
+      "renderer_targets": ["renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**II. Choose the word that differs from the other three in the position of primary stress.**",
+        "[NUM]",
+        "[OPT] #1. balance | harvest | lantern | relax [/OPT]",
+        "[OPT] #2. hospitable | traditional | picturesque | communal [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "expected_opt_cols": 4,
+        "checks": [
+          "All 4 options stay on 1 single line with no wrap",
+          "Question number aligns consistently with Question prefix setting"
+        ]
+      }
+    },
+    {
+      "id": "ex_mcq_4col_short",
+      "category": "multiple_choice",
+      "name": "Standard 4-Column MCQ (Short Options)",
+      "rule_ref": "prompt.txt Section 3C",
+      "renderer_targets": ["renderers/exercises/mcq_options.py", "renderers/common/typography.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**III. Choose the best answer A, B, C, or D (4-column short options).**",
+        "[NUM]",
+        "[P0] #1. She is looking forward to <blank> her old friends at the autumn fair.",
+        "[OPT] see | seeing | saw | seen [/OPT]",
+        "[P0] #2. On the first morning of Tet, families visit pagodas to pray for <blank> good health.",
+        "[OPT] a | an | the | Ø [/OPT]",
+        "[P0] #3. Farmers wake up much <blank> than usual during harvest time.",
+        "[OPT] early | earlier | earliest | more early [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "expected_opt_cols": 4,
+        "checks": [
+          "All 3 option rows dynamically lay out as 4 columns on 1 line each",
+          "Unicode zero-article symbol Ø renders cleanly in Times New Roman"
+        ]
+      }
+    },
+    {
+      "id": "ex_mcq_2col_medium",
+      "category": "multiple_choice",
+      "name": "Standard 2-Column MCQ (Medium Options & Communication Exchanges)",
+      "rule_ref": "prompt.txt Section 3C",
+      "renderer_targets": ["renderers/exercises/mcq_options.py", "renderers/common/typography.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**IV. Choose the most suitable response to complete each exchange (2-column options).**",
+        "[NUM]",
+        "[P0] #1. Tom: \"Would you like to go cycling around the lake this Sunday?\"",
+        "[P1] Trang: \"<blank>\"",
+        "[OPT] That's my new bicycle. | I'd love to. Thanks! | Yes, I went yesterday. | You're very welcome. [/OPT]",
+        "[P0] #2. Lan: \"What a lovely bamboo kite you made, Minh!\"",
+        "[P1] Minh: \"<blank>\"",
+        "[OPT] Thank you. I'm glad you like it. | No, I don't fly kites. | Wait a minute, please. | Never mind. It's fine. [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "expected_opt_cols": 2,
+        "checks": [
+          "Options auto-select 2-column grid (A/B on line 1, C/D on line 2) without awkward mid-phrase wrap",
+          "Second speaker turn in [P1] aligns cleanly beneath first turn"
+        ]
+      }
+    },
+    {
+      "id": "ex_mcq_1col_long_and_multiline_opt",
+      "category": "multiple_choice",
+      "name": "Standard 1-Column MCQ (Long Sentences + Multi-Line [OPT] Syntax)",
+      "rule_ref": "prompt.txt Section 1 ([OPT]) & Section 3C",
+      "renderer_targets": ["core/parser.py", "renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**V. Choose the sentence that is closest in meaning to the original sentence (1-column options).**",
+        "[NUM]",
+        "[P0] #1. Minh loves doing DIY projects with his older brother at the weekend.",
+        "[OPT] Minh is fond of doing DIY projects with his older brother at the weekend. | Minh is fond on doing DIY projects with his older brother at the weekend. | Minh is fond of do DIY projects with his older brother at the weekend. | Minh is tired of doing DIY projects with his older brother at the weekend. [/OPT]",
+        "[P0] #2. Although Mai feels stressed before the midterm exam, she stays calm.",
+        "[OPT]",
+        "Mai feels stressed before the midterm exam; however, she stays calm.",
+        "Mai feels stressed before the midterm exam; therefore, she stays calm.",
+        "Mai feels stressed before the midterm exam; otherwise, she stays calm.",
+        "Mai feels stressed before the midterm exam, so she stays calm.",
+        "[/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "expected_opt_cols": 1,
+        "checks": [
+          "Long single-line pipe [OPT] and multi-line newline [OPT] both parse into 4 stacked 1-column options (A, B, C, D)",
+          "Hanging indents align wrapped option lines cleanly under option text"
+        ]
+      }
+    },
+    {
+      "id": "ex_mcq_3opts",
+      "category": "multiple_choice",
+      "name": "3-Option MCQ (A / B / C Choices)",
+      "rule_ref": "prompt.txt Section 1 ([OPT]) & Section 3E",
+      "renderer_targets": ["renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**VI. Listen and choose the correct answer A, B, or C.**",
+        "[NUM]",
+        "[P0] #1. Where will Trang and Tom meet on Sunday morning?",
+        "[OPT] At the bookshop | Outside the cinema | Inside the park [/OPT]",
+        "[P0] #2. What time does the comedy film start?",
+        "[OPT] a. At eight thirty | b. At nine o'clock | c. At ten fifteen [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "expected_opt_cols": 3,
+        "checks": [
+          "Renders exactly 3 options without adding an empty D. slot",
+          "Strips or normalizes manual 'a./b./c.' prefixes without duplicating letters"
+        ]
+      }
+    },
+    {
+      "id": "ex_error_identification_mcq",
+      "category": "error_finding",
+      "name": "Error Identification MCQ (4 Inline Underlined Spans)",
+      "rule_ref": "prompt.txt Section 2 ([text]{u}) & Section 3C",
+      "renderer_targets": ["renderers/common/inline_writer.py", "renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**VII. Indicate the underlined part that needs correction in each sentence.**",
+        "[NUM]",
+        "[P0] #1. Farmers in the mountain valley work [much]{u} [more hard]{u} during harvest time [than]{u} they do in [winter]{u}.",
+        "[OPT] much | more hard | than | winter [/OPT]",
+        "[P0] #2. In Viet Nam, many extended [families]{u} gather [together]{u} to [have]{u} [the dinner]{u} every evening.",
+        "[OPT] families | together | have | the dinner [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "4 distinct underlined spans render in each stem without underline bleeding across spaces between spans",
+          "Options A-D match the 4 underlined spans left-to-right"
+        ]
+      }
+    },
+    {
+      "id": "ex_error_correction_tab2",
+      "category": "tab_columns",
+      "name": "Error Correction with Flush-Right Answer Column ([TAB2])",
+      "rule_ref": "prompt.txt Section 3B & 3F, RULE.md Section 5",
+      "renderer_targets": ["renderers/exercises/tab_columns.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**VIII. Find and write the incorrect word in each sentence in the blank on the right.**",
+        "[NUM]",
+        "[TAB2] [P0] #1. Nam is my classmates. He watches TV every night. | <blank>",
+        "[TAB2] [P0] #2. I think collecting old stamps are very interesting. | <blank>",
+        "[TAB2] [P0] #3. My cousin detests to wait in long queues at the cinema. | <blank>",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "Rendered using native paragraph tab stops (0 Word tables added)",
+          "Right-hand <blank> columns align vertically at the right side across all 3 rows"
+        ]
+      }
+    },
+    {
+      "id": "ex_matching_2col_tab2",
+      "category": "tab_columns",
+      "name": "2-Column Matching / Definition Exercise ([TAB2])",
+      "rule_ref": "prompt.txt Section 1 ([TAB2]) & Section 3F, RULE.md Section 5",
+      "renderer_targets": ["renderers/exercises/tab_columns.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**IX. Match each question in Column A with a suitable answer in Column B.**",
+        "[NUM]",
+        "[TAB2] [P0] #1. How many calories should I eat in a day? | a. A little better, but I still feel tired.",
+        "[TAB2] [P0] #2. Shall we go and play basketball this afternoon? | b. Wash your face daily with gentle soap.",
+        "[TAB2] [P0] #3. How are you feeling after taking a rest? | c. Usually around 1,800 to 2,200 calories for teens.",
+        "[TAB2] [P0] #4. What should I do to prevent skin spots? | d. I'd love to! Let's meet at the court at four.",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "0 Word tables (strictly native tab stops)",
+          "Both left and right columns wrap cleanly inside their respective halves without colliding"
+        ]
+      }
+    },
+    {
+      "id": "ex_classification_3col_tab3",
+      "category": "tab_columns",
+      "name": "3-Column Classification List ([TAB3] Row-by-Row Pairing)",
+      "rule_ref": "prompt.txt Section 1 ([TAB3]) & Section 3F, RULE.md Section 5",
+      "renderer_targets": ["renderers/exercises/tab_columns.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**X. Write C for countable and U for uncountable nouns.**",
+        "[TAB3] #1. beef <blank> | #4. spinach <blank> | #7. turmeric <blank>",
+        "[TAB3] #2. apple <blank> | #5. egg <blank> | #8. pancake <blank>",
+        "[TAB3] #3. bread <blank> | #6. butter <blank> | #9. spring roll <blank>"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "TAB3", "TAB3", "TAB3"],
+        "docx_tables": 0,
+        "checks": [
+          "0 Word tables (strictly native tab stops)",
+          "3 evenly spaced vertical columns; no repeated/looped rows; all 9 items unique"
+        ]
+      }
+    },
+    {
+      "id": "ex_short_list_4col_tab4",
+      "category": "tab_columns",
+      "name": "4-Column Short Item List ([TAB4])",
+      "rule_ref": "prompt.txt Section 1 ([TAB4]) & RULE.md Section 5",
+      "renderer_targets": ["renderers/exercises/tab_columns.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XI. Tick the outdoor leisure activities below.**",
+        "[TAB4] #1. cycling <blank> | #3. knitting <blank> | #5. camping <blank> | #7. origami <blank>",
+        "[TAB4] #2. fishing <blank> | #4. puzzles <blank> | #6. jogging <blank> | #8. chess <blank>"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "TAB4", "TAB4"],
+        "docx_tables": 0,
+        "checks": [
+          "0 Word tables (strictly native tab stops)",
+          "4 balanced columns fit within printable width without overflow"
+        ]
+      }
+    },
+    {
+      "id": "ex_fill_in_blank_inline",
+      "category": "writing_completion",
+      "name": "Inline Fill-in-the-Blank & Word Form Completion",
+      "rule_ref": "prompt.txt Section 3A",
+      "renderer_targets": ["renderers/base.py", "renderers/common/inline_writer.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XII. Complete each sentence with the correct form of the word in brackets.**",
+        "[NUM]",
+        "[P0] #1. My father can make beautiful pieces of art <blank> empty eggshells. (FROM)",
+        "[P0] #2. Ethnic women weave <blank> costumes on wooden looms every evening. (TRADITION)",
+        "[P0] #3. People in quiet villages often sleep more <blank> than city residents. (SOUND)",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "Rendered as standard [P0] lines (NOT [TAB2])",
+          "Each <blank> becomes a clean inline underscore slot"
+        ]
+      }
+    },
+    {
+      "id": "ex_sentence_transformation",
+      "category": "writing_completion",
+      "name": "Sentence Transformation ([P0] Prompt + [P1] Cue Line)",
+      "rule_ref": "prompt.txt Section 3A",
+      "renderer_targets": ["renderers/base.py", "renderers/common/inline_writer.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XIII. Rewrite the second sentence so that it has the same meaning as the first.**",
+        "[NUM]",
+        "[P0] #1. Hoa dances more gracefully than her older sister.",
+        "[P1] → Hoa is <blank>",
+        "[P0] #2. Would you like to go swimming with us this afternoon? **(FANCY)**",
+        "[P1] → Do you <blank> ?",
+        "[P0] #3. The school forum is very useful, but some students rarely log on. **(ALTHOUGH)**",
+        "[P1] → <blank>",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "Unicode arrow → renders cleanly in Times New Roman",
+          "[P1] cue lines extend neatly with <blank> writing lines",
+          "Bold keyword hints (FANCY)/(ALTHOUGH) preserve bold styling"
+        ]
+      }
+    },
+    {
+      "id": "ex_handwriting_answer_lines",
+      "category": "writing_completion",
+      "name": "Full-Width Handwriting Answer Lines ([P1] <blank>)",
+      "rule_ref": "prompt.txt Section 3H",
+      "renderer_targets": ["renderers/base.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XIV. Underline and write S (subject), V (verb), O (object) and Adv (adverb) in each simple sentence.**",
+        "[P0] *Ex: He never skips breakfast.*",
+        "[P1] *=> S   Adv    V      O*",
+        "[NUM]",
+        "[P0] #1. Swimming is a good form of exercise.",
+        "[P1] <blank>",
+        "[P0] #2. Gwen eats fresh fruit every morning.",
+        "[P1] <blank>",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "P0", "P1", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "Standalone [P1] <blank> renders as a full-width writing line reaching the right margin",
+          "Italic example lines render above the [NUM] block without gaining question numbers"
+        ]
+      }
+    },
+    {
+      "id": "ex_word_bank_box",
+      "category": "boxes",
+      "name": "Framed Word Bank ([BOX] & [WORDBANK] Multi-Column Auto-Pack)",
+      "rule_ref": "prompt.txt Section 1 ([BOX]) & boxes.py",
+      "renderer_targets": ["renderers/exercises/boxes.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XV. Fill in the blanks with the words from the box.**",
+        "[BOX] photosynthesis | chlorophyll | sunlight | oxygen | carbon dioxide | water | fertile | harvest [/BOX]",
+        "[WORDBANK] terraced | communal | livestock | speciality | hospitable | lantern [/WORDBANK]",
+        "[NUM]",
+        "[P0] #1. Green plants absorb <blank> to produce food.",
+        "[P0] #2. The villagers gathered inside the <blank> house.",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "BOX", "WORDBANK", "NUM"],
+        "expected_shapes_min": 2,
+        "checks": [
+          "Both [BOX] and [WORDBANK] render as rounded framed Word shapes",
+          "Items auto-pack across balanced multi-column tab stops with zero overflow or clipped lines",
+          "No raw pipe '|' appears inside the rendered box"
+        ]
+      }
+    },
+    {
+      "id": "ex_sentence_options_box",
+      "category": "boxes",
+      "name": "Framed Long Sentence Options Box (1-Column Branch)",
+      "rule_ref": "renderers/exercises/boxes.py (is_sentence_options)",
+      "renderer_targets": ["renderers/exercises/boxes.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XVI. Choose sentences A - D from the box to complete the dialogue.**",
+        "[BOX] A. I usually spend my Saturday mornings cycling around the lake. | B. What a colourful handmade bamboo lantern you brought! | C. Perhaps you should turn off phone alerts while studying. | D. Sure, I can help you upload those presentation slides now. [/BOX]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "BOX"],
+        "expected_shapes_min": 1,
+        "checks": [
+          "Triggers 1-column sentence-options mode in optimize_word_bank_layout",
+          "Box height accommodates all 4 lines without clipping the last line"
+        ]
+      }
+    },
+    {
+      "id": "ex_grammar_formula_box",
+      "category": "boxes",
+      "name": "Framed Grammar Formula & Multi-Line Rule Callout ([BOX])",
+      "rule_ref": "prompt.txt Section 1 ([BOX] Grammar Formulas)",
+      "renderer_targets": ["renderers/exercises/boxes.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[H3] **Grammar Formula Callout**",
+        "[BOX] **S + V + more + long adv + than + O / S2 (+ aux)** [/BOX]",
+        "[BOX]",
+        "**Verbs of liking:** adore, enjoy, fancy + **V-ing**",
+        "**Verbs taking both:** like, love, hate, prefer + **V-ing / to-V**",
+        "[/BOX]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["H3", "BOX", "BOX"],
+        "docx_tables": 1,
+        "expected_shapes_min": 1,
+        "checks": [
+          "Single-line formula box renders as a centered rounded Word shape without pipe splitting",
+          "Multi-line callout box renders as a 1x1 bordered table preserving line breaks and inline bold formatting"
+        ]
+      }
+    },
+    {
+      "id": "ex_reading_cloze_quote",
+      "category": "reading",
+      "name": "Guided Cloze Reading Passage ([QUOTE] + [CENTER] + [RIGHT] + Options-Only [OPT])",
+      "rule_ref": "prompt.txt Section 1 ([QUOTE]) & Section 3J",
+      "renderer_targets": ["core/parser.py", "renderers/base.py", "renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XVII. Read the passage and choose A, B, C, or D for each numbered blank.**",
+        "[QUOTE]",
+        "[CENTER] **A Peaceful Tay Village in the Highlands**",
+        "[P1] Last summer, my family took a weekend trip to a peaceful highland village of the Tay ethnic group in northern Viet Nam. Most local families live in wooden stilt houses overlooking clear streams and **(1)** <blank> fields. These houses stand on strong wooden posts, **(2)** <blank> they protect residents from dampness and floods.",
+        "[P1] Friendly villagers showed us how they grow rice crops and **(3)** <blank> livestock such as buffaloes and poultry. It was an unforgettable cultural trip for everyone.",
+        "[RIGHT] *(Adapted for Grade 8 Reading Practice)*",
+        "[/QUOTE]",
+        "[NUM]",
+        "[OPT] #1. terraced | crowded | noisy | coastal [/OPT]",
+        "[OPT] #2. so | but | or | although [/OPT]",
+        "[OPT] #3. raise | weave | plough | overlook [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "QUOTE", "QUOTE", "QUOTE", "QUOTE", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "Reading passage uses [QUOTE] (NEVER [BOX])",
+          "Title centered, [P1] paragraphs justified with 0.75 cm first-line indent, source flush-right italic",
+          "Cloze blank numbers **(1)**..**(3)** bolded beside inline blanks"
+        ]
+      }
+    },
+    {
+      "id": "ex_reading_comp_quote",
+      "category": "reading",
+      "name": "Reading Comprehension ([QUOTE] [word]{b,u} + **ref** + Untagged Auto-Detect)",
+      "rule_ref": "prompt.txt Section 1 ([QUOTE]), Section 2 ({b,u}) & Section 3J",
+      "renderer_targets": ["core/parser.py", "renderers/base.py", "renderers/common/inline_writer.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XVIII. Read the passage and choose the correct answer A, B, C, or D.**",
+        "[QUOTE]",
+        "[P0] **Balancing Teenage Life Today**",
+        "[P1] Many teenagers spend hours browsing websites or checking messages on social media. When phone notifications keep popping up, **they** interrupt studying and make it hard to [concentrate]{b,u} on homework.",
+        "Untagged body paragraph testing automatic title-vs-body detection inside QUOTE blocks when OCR omits explicit P1 tags.",
+        "[RIGHT] *(Source: Adapted from Global Success 8)*",
+        "[/QUOTE]",
+        "[NUM]",
+        "[P0] #1. The word **they** in paragraph 1 refers to <blank>.",
+        "[OPT] phone notifications | young teenagers | busy websites | school exams [/OPT]",
+        "[P0] #2. The word [concentrate]{b,u} in paragraph 1 is CLOSEST in meaning to <blank>.",
+        "[OPT] focus | complain | discuss | connect [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "QUOTE", "QUOTE", "QUOTE", "QUOTE", "NUM"],
+        "docx_tables": 0,
+        "has_word_highlight": false,
+        "checks": [
+          "[concentrate]{b,u} is bold + underlined (zero yellow highlight)",
+          "**they** is bold without underline",
+          "[P0] title inside QUOTE has KeepWithNext=True and 0 cm indent"
+        ]
+      }
+    },
+    {
+      "id": "ex_dialogue_all_3_cases",
+      "category": "dialogue_and_ordering",
+      "name": "Dialogues & Text Arrangement (Cases 1, 2 & 3)",
+      "rule_ref": "prompt.txt Section 3G (Cases 1, 2, 3)",
+      "renderer_targets": ["renderers/base.py", "renderers/exercises/mcq_options.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XIX-A. Make questions for the underlined parts (Dialogue Case 1).**",
+        "[NUM]",
+        "[P0] #1. A: <blank>",
+        "[P1] B: My hobby is [photography]{u}.",
+        "[P0] #2. A: <blank>",
+        "[P1] B: I started my hobby [five years ago]{u}.",
+        "[/NUM]",
+        "[P0] [ins]**XIX-B. Complete the extended conversation (Dialogue Case 2).**",
+        "[P0] Tom: Can you give me some suggestions on (1) <blank> ?",
+        "[P0] Doctor: Well, first of all, make sure you eat fresh vegetables and whole grains.",
+        "[P0] Tom: (2) <blank>",
+        "[P0] Doctor: You should also avoid highly fatty snacks and get eight hours of sleep.",
+        "[P0] [ins]**XIX-C. Rearrange the sentences/letter/dialogue (Dialogue Case 3).**",
+        "[NUM]",
+        "[P0] #1. Dear Anna,",
+        "[P1] a. My grandmother is making square sticky rice cakes for everyone.",
+        "[P1] b. Please let me know before Wednesday if you can come.",
+        "[P1] c. I am excited to invite you to my family's Tet dinner next Friday.",
+        "[P1] Warmly,",
+        "[P1] Trang",
+        "[OPT] c - a - b | c - b - a | a - c - b | b - c - a [/OPT]",
+        "[P0] #2. Arrange the sentences to make a paragraph.",
+        "[P1] a. First of all, the air in rural areas is fresh and clean.",
+        "[P1] b. Living in the countryside brings many wonderful benefits.",
+        "[P1] c. In conclusion, village life offers a peaceful environment.",
+        "[P1] d. In addition, children have safe open spaces to fly kites.",
+        "[OPT] b - a - d - c | b - d - a - c | a - b - d - c | d - a - b - c [/OPT]",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM", "P0", "P0", "P0", "P0", "P0", "P0", "NUM"],
+        "docx_tables": 0,
+        "checks": [
+          "Case 1: Speaker A renders full-width blank line; Speaker B aligns directly below Speaker A",
+          "Case 2: Named unnumbered speaker turns stay flush at 0 cm left margin",
+          "Case 3: Letter greeting/sign-off and a./b./c./d. lines align cleanly above [OPT]"
+        ]
+      }
+    },
+    {
+      "id": "ex_bordered_tables",
+      "category": "tables",
+      "name": "Visible Bordered Tables (Phonetics, True/False, Answer Key Grid)",
+      "rule_ref": "prompt.txt Section 1 ([TABLE]), core/parser.py (:Header: & {align:...})",
+      "renderer_targets": ["renderers/exercises/tables.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] [ins]**XX-A. Put the words into the correct sound column.**",
+        "[TABLE]",
+        "[TH] :/uː/: | :/ʊ/:",
+        "[TR] ______ | ______",
+        "[TR] ______ | ______",
+        "[/TABLE]",
+        "[P0] [ins]**XX-B. Listen and decide whether the statements are True (A) or False (B).**",
+        "[TABLE]",
+        "[TH] Statements {align:left} | :True: | :False:",
+        "[TR] **Question 1.** Mark usually spends his free time at the weekend. | A | B",
+        "[TR] **Question 2.** On Saturdays, his family goes camping or plays board games. | A | B",
+        "[/TABLE]",
+        "[P0] [ins]**XX-C. Quick answer key grid (with empty trailing cells).**",
+        "[TABLE]",
+        "[TH] :Q1: | :Key: | :Q2: | :Key: | :Q3: | :Key:",
+        "[TR] 1 | **A** | 2 | **C** | 3 | **B**",
+        "[TR] 4 | **D** | 5 | **A** | |",
+        "[/TABLE]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "TABLE", "P0", "TABLE", "P0", "TABLE"],
+        "docx_tables": 3,
+        "checks": [
+          "All 3 tables have visible single borders (borderless=False)",
+          "Header row bold with repeating header behavior",
+          ":True: / :False: center-aligned; {align:left} left-aligned; no ':' or '{align:...}' leaks",
+          "Empty trailing cells preserve column count (6 cells in row 2 of XX-C)"
+        ]
+      }
+    },
+    {
+      "id": "ex_pictures_standalone_and_grid",
+      "category": "pictures",
+      "name": "Standalone [PIC] Sizes & 4-Column [PIC_GRID]",
+      "rule_ref": "prompt.txt Section 1 ([PIC], [PIC_GRID]) & Section 3D",
+      "renderer_targets": ["renderers/exercises/pictures.py"],
+      "image_slots": 7,
+      "uln_lines": [
+        "[P0] [ins]**XXI-A. Standalone picture size variants.**",
+        "[PIC: \"Small sample image\" | pos:center | size:small]",
+        "[PIC: \"Medium sample image\" | pos:center | size:medium]",
+        "[PIC: \"Large sample image\" | pos:center | size:large]",
+        "[P0] [ins]**XXI-B. Label the pictures below (4-column horizontal picture grid).**",
+        "[PIC_GRID]",
+        "1. [PIC] | 2. [PIC] | 3. [PIC] | 4. [PIC]",
+        "[/PIC_GRID]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "PIC", "PIC", "PIC", "P0", "PIC_GRID"],
+        "docx_tables": 0,
+        "expected_media_min": 1,
+        "checks": [
+          "Image aspect ratios preserved (LockAspectRatio=-1) across small/medium/large",
+          "[PIC_GRID] renders 4 pictures on 1 horizontal row via pure center tab stops (0 Word tables) with aligned '1. ______' captions below"
+        ]
+      }
+    },
+    {
+      "id": "ex_pictures_sign_notice_and_vocab_tab2",
+      "category": "pictures",
+      "name": "Right-Aligned Notice/Sign MCQs & 2-Col Picture Word Completion ([TAB2])",
+      "rule_ref": "prompt.txt Section 3E (Cases 1 & 2) & Section 3I",
+      "renderer_targets": ["renderers/exercises/tab_columns.py", "renderers/exercises/pictures.py", "renderers/exercises/tables.py"],
+      "image_slots": 6,
+      "uln_lines": [
+        "[P0] [ins]**XXII-A. What do these signs mean? (Options-Only, Picture on RIGHT).**",
+        "[NUM]",
+        "[P0] #1. [PIC: Traffic lights]",
+        "[OPT] Traffic lights ahead. | Stop at the traffic lights. | No traffic lights on this road. [/OPT]",
+        "[/NUM]",
+        "[P0] [ins]**XXII-B. Look at the notice and sign. Choose A, B, C, or D (Question + Picture on RIGHT).**",
+        "[NUM]",
+        "[TAB2] #2. What does the notice say? | [PIC: Lantern making class notice]",
+        "[OPT] Bamboo and paper are free, but students must bring scissors. | Every student must pay for bamboo, paper, and scissors. | More than thirty students may join without booking first. | The lantern class takes place on Thursday morning. [/OPT]",
+        "[/NUM]",
+        "[P0] [ins]**XXII-C. Look at the pictures and complete the words (exact spaced underscores).**",
+        "[NUM]",
+        "[TAB2] #1. [PIC: fox] f _ _ | #2. [PIC: water] w _ t _ _",
+        "[TAB2] #3. [PIC: coffee] c _ ff _ _ | #4. [PIC: salt] s _ l _",
+        "[/NUM]",
+        "[TABLE]",
+        "[TH] :/ɒ/: | :/ɔː/:",
+        "[TR] ______ | ______",
+        "[/TABLE]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM", "P0", "NUM", "P0", "NUM", "TABLE"],
+        "docx_tables": 1,
+        "expected_media_min": 1,
+        "checks": [
+          "XXII-A and XXII-B float/anchor picture on the RIGHT without overlapping option text on the left",
+          "XXII-C renders 2 side-by-side columns via native tab stops with spaced letter blanks ('f _ _' = 3 letters, 'w _ t _ _' = 5 letters)",
+          "Only the bottom phonetic classification table creates a Word table (docx_tables=1)"
+        ]
+      }
+    },
+    {
+      "id": "edge_cases_parser_recovery",
+      "category": "edge_cases",
+      "name": "Parser Edge Cases (Bracket-Safe Pipes, Single-Line Containers, Speaker Merge, Unicode/IPA)",
+      "rule_ref": "core/parser.py",
+      "renderer_targets": ["core/parser.py", "renderers/common/inline_writer.py"],
+      "image_slots": 1,
+      "uln_lines": [
+        "[P0] [ins]**XXIII. Parser & Unicode Edge Cases.**",
+        "[NUM] [P0] #1. Single-line inline NUM container test. [/NUM]",
+        "[QUOTE] Single-line inline QUOTE container test without internal newline. [/QUOTE]",
+        "[TAB2] #2. Bracket-safe pipe inside PIC tag | [PIC: \"Left | Right Sign\" | pos:right | size:small]",
+        "[NUM]",
+        "[P0] #3.",
+        "[P0] Lan: Empty question-number block merged cleanly onto speaker line!",
+        "[/NUM]",
+        "[P0] Unicode Vietnamese & IPA check: Đề kiểm tra Tiếng Anh 8 - /uː/ /ʊ/ /ə/ /ɪ/ /ʊə/ /ɔɪ/ /k/ /ɡ/ /n/ /ŋ/ /θ/ /ð/ /ʃ/ /tʃ/ /dʒ/ Ø."
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "NUM", "QUOTE", "TAB2", "NUM", "P0"],
+        "docx_tables": 0,
+        "expected_substrings": [
+          "Single-line inline NUM container test.",
+          "Single-line inline QUOTE container test",
+          "Lan: Empty question-number block merged cleanly",
+          "Đề kiểm tra Tiếng Anh 8"
+        ],
+        "checks": [
+          "Pipe inside [PIC: \"Left | Right Sign\" | ...] does NOT split [TAB2] into 4 columns",
+          "Empty '[P0] #3.' merges into '[P0] Lan: ...'",
+          "All Vietnamese diacritics and IPA characters survive COM rendering and CustomXML round-trip"
+        ]
+      }
+    }
+  ]
+}
