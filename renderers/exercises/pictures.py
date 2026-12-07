@@ -19,11 +19,12 @@ class PicturesRendererMixin:
             try:
                 shape = sel.InlineShapes.AddPicture(FileName=os.path.abspath(target_path))
                 
-                is_in_table = False
-                try:
-                    is_in_table = bool(sel.Information(12))  # wdWithInTable = 12
-                except Exception:
-                    pass
+                is_in_table = bool(getattr(self, "_inside_word_table", False))
+                if not is_in_table and not getattr(self, "current_tab2_pic_width_cm", None) and pic.size not in ("small", "large"):
+                    try:
+                        is_in_table = bool(sel.Information(12))  # wdWithInTable = 12
+                    except Exception:
+                        pass
 
                 if getattr(self, 'current_tab2_pic_width_cm', None):
                     max_w_pt = cm_to_pt(self.current_tab2_pic_width_cm)

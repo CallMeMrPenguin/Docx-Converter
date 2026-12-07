@@ -5,22 +5,32 @@ from core.models import ULNBlock, PicInfo
 from core.parser import parse_inline_spans, parse_pic_tag
 from renderers.utils import extract_question_prefix_and_body, split_line_into_option_items
 from renderers.common.units_and_colors import cm_to_pt, pt_to_cm, parse_color_to_rgb_int
+from renderers.common.fast_com import flush_sel, invalidate_sel
 
 
 class TabColumnsRendererMixin:
     """Renders multi-column paragraph tab stops: [TAB2], [TAB3], [TAB4], and [TAB]."""
 
     def _get_image_aspect_ratio(self, target_path: Optional[str]) -> float:
-        """Returns natural width/height aspect ratio from image dimensions (defaults to 4:3)."""
-        if target_path and os.path.exists(target_path):
-            try:
-                from PIL import Image
-                with Image.open(target_path) as im:
-                    w, h = im.size
-                if w > 0 and h > 0:
-                    return float(w) / float(h)
-            except Exception:
-                pass
+        """Returns natural width/height aspect ratio from image dimensions (defaults to 4:3), cached by path."""
+        if target_path:
+            cache = getattr(self, "_img_aspect_cache", None)
+            if cache is None:
+                cache = {}
+                self._img_aspect_cache = cache
+            if target_path in cache:
+                return cache[target_path]
+            if os.path.exists(target_path):
+                try:
+                    from PIL import Image
+                    with Image.open(target_path) as im:
+                        w, h = im.size
+                    if w > 0 and h > 0:
+                        ratio = float(w) / float(h)
+                        cache[target_path] = ratio
+                        return ratio
+                except Exception:
+                    pass
         return 4.0 / 3.0
 
     def _insert_sign_picture_shape(
@@ -287,9 +297,11 @@ class TabColumnsRendererMixin:
 
             self.write_inline_spans(sel, parse_inline_spans(q_display_body))
             try:
-                q_anchor_pos = int(sel.Range.Start)
-                first_top_pt = float(sel.Range.Information(6))
-                first_page = int(sel.Range.Information(3))
+                flush_sel(sel)
+                _r = getattr(sel, "raw", sel).Range
+                q_anchor_pos = int(_r.Start)
+                first_top_pt = float(_r.Information(6))
+                first_page = int(_r.Information(3))
             except Exception:
                 q_anchor_pos = None
             sel.TypeParagraph()
@@ -322,9 +334,11 @@ class TabColumnsRendererMixin:
                 self.write_inline_spans(sel, parse_inline_spans(body))
                 if is_last_opt:
                     try:
-                        last_top_pt = float(sel.Range.Information(6))
-                        last_page = int(sel.Range.Information(3))
-                        block_end_pos = int(sel.Range.End)
+                        flush_sel(sel)
+                        _r2 = getattr(sel, "raw", sel).Range
+                        last_top_pt = float(_r2.Information(6))
+                        last_page = int(_r2.Information(3))
+                        block_end_pos = int(_r2.End)
                     except Exception:
                         pass
                 sel.TypeParagraph()
@@ -377,9 +391,11 @@ class TabColumnsRendererMixin:
                         q_anchor_pos = None
                 if is_last_opt:
                     try:
-                        last_top_pt = float(sel.Range.Information(6))
-                        last_page = int(sel.Range.Information(3))
-                        block_end_pos = int(sel.Range.End)
+                        flush_sel(sel)
+                        _r2 = getattr(sel, "raw", sel).Range
+                        last_top_pt = float(_r2.Information(6))
+                        last_page = int(_r2.Information(3))
+                        block_end_pos = int(_r2.End)
                     except Exception:
                         pass
 
@@ -415,9 +431,10 @@ class TabColumnsRendererMixin:
         )
 
         try:
+            flush_sel(sel)
             end_rng = doc.Range(doc.Content.End - 1, doc.Content.End - 1)
             end_rng.Select()
-            sel = word.Selection
+            invalidate_sel(sel)
         except Exception:
             pass
 

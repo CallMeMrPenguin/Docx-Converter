@@ -5,8 +5,10 @@ from typing import Optional, List
 from core.models import ULNBlock, PicInfo
 from core.parser import parse_inline_spans, parse_pic_tag
 from renderers.utils import extract_question_prefix_and_body
-from renderers.common.units_and_colors import cm_to_pt
+from renderers.common.units_and_colors import cm_to_pt, parse_color_to_rgb_int
 from renderers.common.typography import get_gdi_text_measurer
+from renderers.common.fast_com import flush_sel, invalidate_sel
+from renderers.common.ooxml_builder import build_bordered_table_xml, wrap_flat_opc
 
 
 class TableRendererMixin:
@@ -312,6 +314,45 @@ class TableRendererMixin:
             return
 
         # Native Table Layout (Bordered Grid)
+        col_widths_pt = self.compute_optimal_table_col_widths(doc, tdata, printable_width_cm)
+        col_alignments = self.compute_table_col_alignments(tdata, num_cols)
+
+        # Ultra-fast Flat-OPC XML path for text-only tables (zero COM calls when appended to XML batch!)
+        if not has_pic:
+            try:
+                ins_col = parse_color_to_rgb_int(getattr(self, "instruction_color", None))
+                q_col = parse_color_to_rgb_int(getattr(self, "question_color", None))
+                tbl_xml = build_bordered_table_xml(
+                    tdata, col_widths_pt, col_alignments, font_name, font_size,
+                    instruction_color_bgr=ins_col, question_color_bgr=q_col,
+                )
+                queued = hasattr(sel, "append_block_xml") and sel.append_block_xml(tbl_xml)
+                if not queued:
+                    flush_sel(sel)
+                    raw_sel = getattr(sel, "raw", sel)
+                    raw_sel.InsertXML(wrap_flat_opc(tbl_xml))
+                    end_pos = max(0, int(doc.Content.End) - 1)
+                    doc.Range(end_pos, end_pos).Select()
+                    invalidate_sel(sel)
+                pf_after = sel.ParagraphFormat
+                pf_after.LeftIndent = 0
+                pf_after.RightIndent = 0
+                pf_after.FirstLineIndent = 0
+                pf_after.SpaceBefore = 0
+                pf_after.SpaceAfter = 0
+                pf_after.Alignment = 0
+                if blocks and idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag == "TABLE":
+                    pf_after.SpaceBefore = 4
+                    pf_after.SpaceAfter = 4
+                    sel.Font.Size = 6
+                    sel.TypeParagraph()
+                    sel.Font.Size = font_size
+                self.last_rendered_tag = "TABLE"
+                return
+            except Exception as xml_err:
+                print(f"[ULNRenderer] InsertXML table fallback to COM: {xml_err}")
+
+        flush_sel(sel)
         p_table_anchor = doc.Range(sel.Range.Start, sel.Range.Start)
         last_tag = getattr(self, "last_rendered_tag", None)
         try:
@@ -436,19 +477,19 @@ class TableRendererMixin:
                     cell_range.Font.Bold = 1 if cell_obj.is_header else 0
                     cell_range.Text = cell_obj.spans[0].text if cell_obj.spans else cell_txt
                 else:
+                    flush_sel(sel)
                     cell_range.Select()
-                    cell_sel = doc.Application.Selection
-                    try:
-                        cell_sel.Range.ListFormat.RemoveNumbers()
-                    except Exception:
-                        pass
+                    invalidate_sel(sel)
+                    cell_sel = sel
                     self.write_inline_spans(cell_sel, cell_obj.spans, default_bold=cell_obj.is_header)
+                    flush_sel(cell_sel)
 
         try:
+            flush_sel(sel)
             tbl_end = tbl.Range.End
             rng_after = doc.Range(tbl_end, tbl_end)
             rng_after.Select()
-            sel = doc.Application.Selection
+            invalidate_sel(sel)
             sel.ParagraphFormat.LeftIndent = 0
             sel.ParagraphFormat.RightIndent = 0
             sel.ParagraphFormat.FirstLineIndent = 0
@@ -469,7 +510,7 @@ class TableRendererMixin:
         except Exception:
             try:
                 tbl.Select()
-                sel = doc.Application.Selection
+                invalidate_sel(sel)
                 sel.Collapse(0)  # wdCollapseEnd = 0
             except Exception:
                 pass

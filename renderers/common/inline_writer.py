@@ -17,6 +17,7 @@ class InlineWriterMixin:
         question_color = getattr(self, "question_color", None)
         hl_ranges = []
 
+        is_xml_batch = bool(getattr(sel, "is_xml_batch", False))
         for idx, span in enumerate(spans):
             text = span.text
 
@@ -59,7 +60,12 @@ class InlineWriterMixin:
             else:
                 f.Color = 0
 
-            start_pos = sel.Range.Start if span.bg_color else None
+            start_pos = None
+            if span.bg_color:
+                if is_xml_batch:
+                    f._xml_highlight = span.bg_color
+                else:
+                    start_pos = sel.Range.Start
 
             # Standardize excessive underscores (>45) to an optimal blank line length
             if re.match(r'^_{30,}$', text):
@@ -106,10 +112,13 @@ class InlineWriterMixin:
             else:
                 sel.TypeText(text.upper() if is_upper else text)
 
-            if span.bg_color and start_pos is not None:
-                end_pos = sel.Range.End
-                if end_pos > start_pos:
-                    hl_ranges.append((start_pos, end_pos, span.bg_color.lower()))
+            if span.bg_color:
+                if is_xml_batch:
+                    f._xml_highlight = None
+                elif start_pos is not None:
+                    end_pos = sel.Range.End
+                    if end_pos > start_pos:
+                        hl_ranges.append((start_pos, end_pos, span.bg_color.lower()))
 
         for hl_start, hl_end, hl_name in hl_ranges:
             try:

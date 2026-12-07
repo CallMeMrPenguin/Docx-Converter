@@ -26,6 +26,21 @@ def parse_pic_tag(text: str) -> Optional[PicInfo]:
     return None
 
 
+_INLINE_INS_LEAD_RE = re.compile(r'^\s*\[ins\]', re.IGNORECASE)
+_INLINE_INS_CLOSE_RE = re.compile(r'\[/ins\]', re.IGNORECASE)
+_INLINE_INS_STRIP_LEAD_RE = re.compile(r'^\s*\[ins\]\s*', re.IGNORECASE)
+_INLINE_INS_TAG_RE = re.compile(r'\[\/?ins\]', re.IGNORECASE)
+_INLINE_SPAN_PAT = re.compile(
+    r'(?P<pic>\[PIC(?::[^\]]+)?\])|'
+    r'(?P<ins>\[ins\](?P<ins_txt>.*?)\[/ins\])|'
+    r'(?P<annot>\[(?P<ann_txt>[^\]]+)\]\{(?P<ann_mod>[^\}]+)\})|'
+    r'(?P<bold_italic>\*\*\*(?P<bi_txt>.*?)\*\*\*)|'
+    r'(?P<bold>\*\*(?P<b_txt>.*?)\*\*)|'
+    r'(?P<italic>(?<!\*)\*(?!\*)(?P<i_txt>(?:\*\*[^*]+?\*\*|[^*])+?)(?<!\*)\*(?!\*))',
+    re.IGNORECASE | re.DOTALL
+)
+
+
 def parse_inline_spans(
     text: str,
     default_bold: bool = False,
@@ -38,8 +53,8 @@ def parse_inline_spans(
         return [InlineSpan(text=text, bold=default_bold, italic=default_italic, is_instruction=default_instruction)] if text else []
 
     # Handle unclosed [ins] tag at start of text
-    if re.match(r'^\s*\[ins\]', text, re.IGNORECASE) and not re.search(r'\[/ins\]', text, re.IGNORECASE):
-        cleaned_text = re.sub(r'^\s*\[ins\]\s*', '', text, flags=re.IGNORECASE)
+    if _INLINE_INS_LEAD_RE.match(text) and not _INLINE_INS_CLOSE_RE.search(text):
+        cleaned_text = _INLINE_INS_STRIP_LEAD_RE.sub('', text)
         return parse_inline_spans(
             cleaned_text,
             default_bold=default_bold,
@@ -48,15 +63,7 @@ def parse_inline_spans(
             _depth=_depth + 1
         )
 
-    pattern = re.compile(
-        r'(?P<pic>\[PIC(?::[^\]]+)?\])|'
-        r'(?P<ins>\[ins\](?P<ins_txt>.*?)\[/ins\])|'
-        r'(?P<annot>\[(?P<ann_txt>[^\]]+)\]\{(?P<ann_mod>[^\}]+)\})|'
-        r'(?P<bold_italic>\*\*\*(?P<bi_txt>.*?)\*\*\*)|'
-        r'(?P<bold>\*\*(?P<b_txt>.*?)\*\*)|'
-        r'(?P<italic>(?<!\*)\*(?!\*)(?P<i_txt>(?:\*\*[^*]+?\*\*|[^*])+?)(?<!\*)\*(?!\*))',
-        re.IGNORECASE | re.DOTALL
-    )
+    pattern = _INLINE_SPAN_PAT
 
     spans: List[InlineSpan] = []
     last_idx = 0

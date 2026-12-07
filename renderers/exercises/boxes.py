@@ -3,7 +3,11 @@ import math
 from typing import List, Tuple, Optional
 from core.models import ULNBlock
 from core.parser import parse_inline_spans
-from renderers.common.units_and_colors import cm_to_pt
+from renderers.common.units_and_colors import cm_to_pt, parse_color_to_rgb_int
+from renderers.common.fast_com import flush_sel, invalidate_sel
+from renderers.common.ooxml_builder import (
+    build_rich_box_table_xml, build_roundrect_box_para_xml, wrap_flat_opc,
+)
 
 
 class BoxesRendererMixin:
@@ -161,14 +165,6 @@ class BoxesRendererMixin:
         elif getattr(self, "last_rendered_tag", None) == "INS":
             is_adjacent_to_ins = True
 
-        p_anchor = doc.Range(sel.Range.Start, sel.Range.Start)
-        try:
-            p_anchor.ParagraphFormat.SpaceBefore = 14.0
-            p_anchor.ParagraphFormat.SpaceAfter = 14.0
-            p_anchor.ParagraphFormat.KeepWithNext = is_adjacent_to_ins
-        except Exception:
-            pass
-
         if not is_word_bank:
             # PATHWAY A: FORMULA / CALLOUT / DICTIONARY FRAME BOX
             lines = [l.strip() for l in raw_content.split('\n') if l.strip()]
@@ -181,6 +177,38 @@ class BoxesRendererMixin:
             )
 
             if is_rich_frame:
+                try:
+                    lines_spans = [
+                        (bool(re.match(r'^[-•]\s+', l_txt)), parse_inline_spans(l_txt))
+                        for l_txt in lines
+                    ]
+                    ins_col = parse_color_to_rgb_int(getattr(self, "instruction_color", None))
+                    q_col = parse_color_to_rgb_int(getattr(self, "question_color", None))
+                    tbl_xml = build_rich_box_table_xml(
+                        lines_spans, printable_width_pt, font_name, font_size,
+                        allow_break=(len(lines) > 14),
+                        instruction_color_bgr=ins_col, question_color_bgr=q_col,
+                    )
+                    queued = hasattr(sel, "append_block_xml") and sel.append_block_xml(tbl_xml)
+                    if not queued:
+                        flush_sel(sel)
+                        raw_sel = getattr(sel, "raw", sel)
+                        raw_sel.InsertXML(wrap_flat_opc(tbl_xml))
+                        end_pos = max(0, int(doc.Content.End) - 1)
+                        doc.Range(end_pos, end_pos).Select()
+                        invalidate_sel(sel)
+                    pf_a = sel.ParagraphFormat
+                    pf_a.LeftIndent = 0
+                    pf_a.RightIndent = 0
+                    pf_a.FirstLineIndent = 0
+                    pf_a.SpaceBefore = 4
+                    pf_a.SpaceAfter = 4
+                    pf_a.Alignment = 0
+                    self.last_rendered_tag = "BOX"
+                    return
+                except Exception as e:
+                    print(f"[ULNRenderer] Warning creating rich frame box table via XML: {e}")
+                p_anchor = doc.Range(sel.Range.Start, sel.Range.Start)
                 try:
                     tbl = doc.Tables.Add(Range=p_anchor, NumRows=1, NumColumns=1)
                     tbl.AllowAutoFit = False
@@ -215,8 +243,10 @@ class BoxesRendererMixin:
                     except Exception:
                         pass
                     self.apply_font_family(cell_range.Font, font_name, font_size)
+                    flush_sel(sel)
                     cell_range.Select()
-                    cell_sel = word.Selection
+                    invalidate_sel(sel)
+                    cell_sel = sel
 
                     for l_idx, line_txt in enumerate(lines):
                         is_bullet = bool(re.match(r'^[-•]\s+', line_txt))
@@ -230,10 +260,11 @@ class BoxesRendererMixin:
                         if l_idx < len(lines) - 1:
                             cell_sel.TypeParagraph()
 
+                    flush_sel(sel)
                     tbl_end = tbl.Range.End
                     rng_after = doc.Range(tbl_end, tbl_end)
                     rng_after.Select()
-                    sel = word.Selection
+                    invalidate_sel(sel)
                     sel.ParagraphFormat.LeftIndent = 0
                     sel.ParagraphFormat.RightIndent = 0
                     sel.ParagraphFormat.FirstLineIndent = 0
@@ -260,7 +291,26 @@ class BoxesRendererMixin:
             num_lines = len(lines)
             box_height_pt = (num_lines * (font_size * 1.25)) + (font_size * 0.40) + 2.0
 
+            # Fast zero-RPC XML path when lines fit without automatic multi-line wrapping
+            if getattr(sel, "is_xml_batch", False) and needed_w <= printable_width_pt:
+                sid = getattr(self, "_xml_box_seq", 0) + 1
+                self._xml_box_seq = sid
+                cleaned_out = [self.clean_box_item(l) for l in lines]
+                box_p_xml = build_roundrect_box_para_xml(
+                    cleaned_out, box_width_pt, box_height_pt,
+                    pad_left_pt, pad_right_pt, font_name, font_size,
+                    center_lines=(num_lines == 1), word_wrap=True,
+                    keep_with_next=is_adjacent_to_ins, shape_id=sid,
+                )
+                if sel.append_block_xml(box_p_xml):
+                    sel.ParagraphFormat.SpaceBefore = 0
+                    sel.ParagraphFormat.SpaceAfter = 4
+                    sel.ParagraphFormat.Alignment = 0
+                    self.last_rendered_tag = "BOX"
+                    return
+
             try:
+                flush_sel(sel)
                 shape = doc.Shapes.AddShape(5, 0, 0, box_width_pt, box_height_pt)
                 tf = shape.TextFrame
                 tf.MarginTop = 0
@@ -280,23 +330,32 @@ class BoxesRendererMixin:
                 except Exception:
                     pass
 
+                # Keep anchor spacing matching original p_anchor behavior
+                try:
+                    apf = sel.raw.ParagraphFormat
+                    apf.SpaceBefore = 14.0
+                    apf.SpaceAfter = 14.0
+                    apf.KeepWithNext = is_adjacent_to_ins
+                except Exception:
+                    pass
                 shape.Fill.Visible = False
-                shape.Line.Weight = 1.0
-                shape.Line.ForeColor.RGB = 0
+                ln_obj = shape.Line
+                ln_obj.Weight = 1.0
+                ln_obj.ForeColor.RGB = 0
 
                 tr = tf.TextRange
-                self.apply_font_family(tr.Font, font_name, font_size)
-                tr.Font.Bold = 1
-                tr.Font.Color = 0
+                tr_font = tr.Font
+                self.apply_font_family(tr_font, font_name, font_size)
+                tr_font.Bold = 1
+                tr_font.Color = 0
                 tr.Text = "\n".join(self.clean_box_item(l) for l in lines)
 
                 is_single_line = (num_lines == 1)
-                for p_idx in range(1, tr.Paragraphs.Count + 1):
-                    pf = tr.Paragraphs(p_idx).Range.ParagraphFormat
-                    pf.SpaceBefore = 0
-                    pf.SpaceAfter = 0
-                    pf.LineSpacingRule = 0
-                    pf.Alignment = 1 if is_single_line else 0
+                tr_pf = tr.ParagraphFormat
+                tr_pf.SpaceBefore = 0
+                tr_pf.SpaceAfter = 0
+                tr_pf.LineSpacingRule = 0
+                tr_pf.Alignment = 1 if is_single_line else 0
 
                 try:
                     actual_lines = tr.ComputeStatistics(1)
@@ -328,7 +387,29 @@ class BoxesRendererMixin:
             num_rows = len(lines_bank)
             box_height_pt = (num_rows * (font_size * 1.25)) + (font_size * 0.40) + 2.0
 
+            # Fast zero-RPC XML path for Word Bank boxes when lines fit without inner wrap
+            lines_text_fast = ["\t".join(self.clean_box_item(it) for it in chunk) for chunk in lines_bank]
+            fits_no_wrap = (cols > 1) or (box_width_pt < printable_width_pt - 0.5)
+            if getattr(sel, "is_xml_batch", False) and fits_no_wrap:
+                sid = getattr(self, "_xml_box_seq", 0) + 1
+                self._xml_box_seq = sid
+                box_p_xml = build_roundrect_box_para_xml(
+                    lines_text_fast, box_width_pt, box_height_pt,
+                    pad_horiz_pt, pad_horiz_pt, font_name, font_size,
+                    center_lines=(cols == 1 and num_rows == 1),
+                    tab_stops_pt=tab_stops_pt,
+                    word_wrap=(cols == 1),
+                    keep_with_next=is_adjacent_to_ins, shape_id=sid,
+                )
+                if sel.append_block_xml(box_p_xml):
+                    sel.ParagraphFormat.SpaceBefore = 0
+                    sel.ParagraphFormat.SpaceAfter = 4
+                    sel.ParagraphFormat.Alignment = 0
+                    self.last_rendered_tag = "BOX"
+                    return
+
             try:
+                flush_sel(sel)
                 shape = doc.Shapes.AddShape(5, 0, 0, box_width_pt, box_height_pt)
                 tf = shape.TextFrame
                 tf.MarginTop = 0
@@ -348,27 +429,38 @@ class BoxesRendererMixin:
                 except Exception:
                     pass
 
+                # Keep anchor spacing matching original p_anchor behavior
+                try:
+                    apf = sel.raw.ParagraphFormat
+                    apf.SpaceBefore = 14.0
+                    apf.SpaceAfter = 14.0
+                    apf.KeepWithNext = is_adjacent_to_ins
+                except Exception:
+                    pass
                 shape.Fill.Visible = False
-                shape.Line.Weight = 1.0
-                shape.Line.ForeColor.RGB = 0
+                ln_obj = shape.Line
+                ln_obj.Weight = 1.0
+                ln_obj.ForeColor.RGB = 0
 
                 lines_text = ["\t".join(self.clean_box_item(it) for it in chunk) for chunk in lines_bank]
                 tr = tf.TextRange
-                self.apply_font_family(tr.Font, font_name, font_size)
-                tr.Font.Bold = 1
-                tr.Font.Color = 0
+                tr_font = tr.Font
+                self.apply_font_family(tr_font, font_name, font_size)
+                tr_font.Bold = 1
+                tr_font.Color = 0
                 tr.Text = "\n".join(lines_text)
 
                 is_single_item = (cols == 1 and num_rows == 1)
-                for p_idx in range(1, tr.Paragraphs.Count + 1):
-                    pf = tr.Paragraphs(p_idx).Range.ParagraphFormat
-                    pf.SpaceBefore = 0
-                    pf.SpaceAfter = 0
-                    pf.LineSpacingRule = 0
-                    pf.Alignment = 1 if is_single_item else 0
-                    pf.TabStops.ClearAll()
+                tr_pf = tr.ParagraphFormat
+                tr_pf.SpaceBefore = 0
+                tr_pf.SpaceAfter = 0
+                tr_pf.LineSpacingRule = 0
+                tr_pf.Alignment = 1 if is_single_item else 0
+                if tab_stops_pt and len(tab_stops_pt) > 1:
+                    tr_ts = tr_pf.TabStops
+                    tr_ts.ClearAll()
                     for t_pt in tab_stops_pt[1:]:
-                        pf.TabStops.Add(Position=t_pt, Alignment=0)
+                        tr_ts.Add(Position=t_pt, Alignment=0)
 
                 try:
                     actual_lines = tr.ComputeStatistics(1)
@@ -388,8 +480,10 @@ class BoxesRendererMixin:
 
         # Common epilogue
         try:
+            flush_sel(sel)
             end_range = doc.Range(doc.Content.End - 1, doc.Content.End - 1)
             end_range.Select()
+            invalidate_sel(sel)
             sel.ParagraphFormat.LeftIndent = 0
             sel.ParagraphFormat.RightIndent = 0
             sel.ParagraphFormat.Alignment = 1

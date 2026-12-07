@@ -1,0 +1,382 @@
+"""
+renderers/common/ooxml_builder.py - Flat-OPC WordprocessingML builders for ultra-fast
+single-RPC `Range.InsertXML()` insertion into MS Word via pywin32 COM.
+"""
+
+import re
+from typing import List, Optional, Tuple
+from core.models import InlineSpan, ULNTableData
+from renderers.common.units_and_colors import cm_to_pt, parse_color_to_rgb_int
+
+_INLINE_TOKEN_PAT = re.compile(
+    r'(\(\s*#?\d+\s*[\.\:\)]*\)|\[\s*#?\d+\s*[\.\:\)]*\]|'
+    r'(?:^|(?<=\s))#\s*\d+[\.\:\)\/\-]*(?=\s|$)|'
+    r'<(?:blank|BLANK)>|\[(?:blank|BLANK)\])'
+)
+_PAREN_NUM_PAT = re.compile(r'^\(\s*#?\d+\s*[\.\:\)]*\)$')
+_BRACKET_NUM_PAT = re.compile(r'^\[\s*#?\d+\s*[\.\:\)]*\]$')
+_HASH_NUM_PAT = re.compile(r'^#\s*\d+[\.\:\)\/\-]*$')
+_BLANK_PAT = re.compile(r'^(?:<(?:blank|BLANK)>|\[(?:blank|BLANK)\])$', re.IGNORECASE)
+_EXCESS_UNDER_PAT = re.compile(r'^_{30,}$')
+_BLANK_ONLY_CELL_PAT = re.compile(r'^\s*(?:_{2,}|<blank>|\[BLANK\])\s*$', re.IGNORECASE)
+
+_WML_HL_MAP = {
+    "yellow": "yellow", "yl": "yellow", "y": "yellow",
+    "green": "green", "brightgreen": "green", "lime": "green",
+    "cyan": "cyan", "turquoise": "cyan", "aqua": "cyan",
+    "pink": "magenta", "magenta": "magenta",
+    "blue": "blue", "red": "red",
+    "darkblue": "darkBlue", "teal": "darkCyan", "darkgreen": "darkGreen",
+    "violet": "darkMagenta", "purple": "darkMagenta", "darkred": "darkRed",
+    "darkyellow": "darkYellow", "gray": "lightGray", "grey": "lightGray",
+    "lightgray": "lightGray", "lightgrey": "lightGray",
+    "darkgray": "darkGray", "darkgrey": "darkGray", "black": "black",
+}
+
+_FLAT_OPC_HEAD = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<?mso-application progid="Word.Document"?>'
+    '<pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">'
+    '<pkg:part pkg:name="/_rels/.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml">'
+    '<pkg:xmlData><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+    '</Relationships></pkg:xmlData></pkg:part>'
+    '<pkg:part pkg:name="/word/_rels/document.xml.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml">'
+    '<pkg:xmlData><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    '</Relationships></pkg:xmlData></pkg:part>'
+    '<pkg:part pkg:name="/word/styles.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml">'
+    '<pkg:xmlData><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading5"><w:name w:val="heading 5"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading6"><w:name w:val="heading 6"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '</w:styles></pkg:xmlData></pkg:part>'
+    '<pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml">'
+    '<pkg:xmlData><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    'xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
+    '<w:body>'
+)
+_FLAT_OPC_TAIL = '</w:body></w:document></pkg:xmlData></pkg:part></pkg:package>'
+
+
+def xml_esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def pt_to_dxa(pt: float) -> int:
+    return int(round(pt * 20.0))
+
+
+def _bgr_int_to_hex(bgr: Optional[int]) -> str:
+    if bgr is None or bgr <= 0:
+        return "000000"
+    r = bgr & 0xFF
+    g = (bgr >> 8) & 0xFF
+    b = (bgr >> 16) & 0xFF
+    return f"{r:02X}{g:02X}{b:02X}"
+
+
+def _hl_name(bg: Optional[str]) -> Optional[str]:
+    if not bg:
+        return None
+    k = bg.strip().lower().lstrip("#")
+    return _WML_HL_MAP.get(k, "yellow")
+
+
+def make_run_xml(
+    text: str,
+    font_name: str,
+    font_size_pt: float,
+    bold: bool = False,
+    italic: bool = False,
+    underline: bool = False,
+    color_hex: str = "000000",
+    highlight: Optional[str] = None,
+) -> str:
+    if not text:
+        return ""
+    sz = int(round(font_size_pt * 2.0))
+    fn_e = xml_esc(font_name)
+    rpr = [
+        f'<w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>',
+        '<w:b/><w:bCs/>' if bold else '<w:b w:val="0"/><w:bCs w:val="0"/>',
+        '<w:i/><w:iCs/>' if italic else '<w:i w:val="0"/><w:iCs w:val="0"/>',
+        '<w:u w:val="single"/>' if underline else '',
+        f'<w:color w:val="{color_hex}"/>',
+        f'<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/>',
+        f'<w:highlight w:val="{highlight}"/>' if highlight else '',
+    ]
+    inner = []
+    segs = text.split("\t")
+    for idx, seg in enumerate(segs):
+        if idx > 0:
+            inner.append("<w:tab/>")
+        if seg:
+            inner.append(f'<w:t xml:space="preserve">{xml_esc(seg)}</w:t>')
+    return f'<w:r><w:rPr>{"".join(rpr)}</w:rPr>{"".join(inner)}</w:r>'
+
+
+def spans_to_runs_xml(
+    spans: List[InlineSpan],
+    font_name: str,
+    font_size_pt: float,
+    default_bold: bool = False,
+    default_italic: bool = False,
+    default_uppercase: bool = False,
+    force_color_bgr: Optional[int] = None,
+    instruction_color_bgr: Optional[int] = None,
+    question_color_bgr: Optional[int] = None,
+    blank_str: str = "___________",
+) -> str:
+    out: List[str] = []
+    q_hex = _bgr_int_to_hex(question_color_bgr)
+    for sp in spans:
+        txt = sp.text
+        if not txt:
+            continue
+        b = bool(sp.bold or default_bold)
+        it = bool(sp.italic or default_italic)
+        u = bool(sp.underline)
+        up = bool(sp.uppercase or default_uppercase)
+        if force_color_bgr is not None:
+            col_hex = _bgr_int_to_hex(force_color_bgr)
+        elif sp.color:
+            col_hex = _bgr_int_to_hex(parse_color_to_rgb_int(sp.color))
+        elif sp.is_instruction and instruction_color_bgr is not None:
+            col_hex = _bgr_int_to_hex(instruction_color_bgr)
+        else:
+            col_hex = "000000"
+        hl = _hl_name(sp.bg_color)
+        if _EXCESS_UNDER_PAT.match(txt):
+            txt = "_" * 35
+        if _INLINE_TOKEN_PAT.search(txt):
+            for part in _INLINE_TOKEN_PAT.split(txt):
+                if not part:
+                    continue
+                if _PAREN_NUM_PAT.match(part) or _BRACKET_NUM_PAT.match(part):
+                    clean_p = re.sub(r'#|\s', '', part)
+                    out.append(make_run_xml(clean_p, font_name, font_size_pt, bold=True, italic=it, underline=u, color_hex=q_hex, highlight=hl))
+                elif _HASH_NUM_PAT.match(part):
+                    clean_n = re.sub(r'^#\s*', '', part)
+                    out.append(make_run_xml(clean_n, font_name, font_size_pt, bold=True, italic=it, underline=u, color_hex=q_hex, highlight=hl))
+                elif _BLANK_PAT.match(part):
+                    out.append(make_run_xml(blank_str, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+                else:
+                    out.append(make_run_xml(part.upper() if up else part, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+        else:
+            out.append(make_run_xml(txt.upper() if up else txt, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+    return "".join(out)
+
+
+def wrap_flat_opc(body_inner_xml: str) -> str:
+    return f"{_FLAT_OPC_HEAD}{body_inner_xml}{_FLAT_OPC_TAIL}"
+
+
+def build_bordered_table_xml(
+    tdata: ULNTableData,
+    col_widths_pt: List[float],
+    col_alignments: List[int],
+    font_name: str,
+    font_size_pt: float,
+    instruction_color_bgr: Optional[int] = None,
+    question_color_bgr: Optional[int] = None,
+    border_sz: int = 8,
+    pad_v_cm: float = 0.15,
+    pad_h_cm: float = 0.20,
+    row_height_cm: float = 0.68,
+) -> str:
+    """Builds exact WordprocessingML matching TableRendererMixin.render_table down to single twips."""
+    num_cols = len(col_widths_pt)
+    col_dxa = [max(120, pt_to_dxa(w)) for w in col_widths_pt]
+    total_dxa = sum(col_dxa)
+    pv = pt_to_dxa(cm_to_pt(pad_v_cm))
+    ph = pt_to_dxa(cm_to_pt(pad_h_cm))
+    rh = pt_to_dxa(cm_to_pt(row_height_cm))
+
+    if tdata.borderless:
+        borders_xml = (
+            '<w:tblBorders>'
+            '<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/>'
+            '<w:insideH w:val="none"/><w:insideV w:val="none"/>'
+            '</w:tblBorders>'
+        )
+    else:
+        borders_xml = (
+            '<w:tblBorders>'
+            f'<w:top w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            f'<w:left w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            f'<w:bottom w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            f'<w:right w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            f'<w:insideH w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            f'<w:insideV w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            '</w:tblBorders>'
+        )
+
+    grid_xml = "".join(f'<w:gridCol w:w="{w}"/>' for w in col_dxa)
+    jc_str_map = {0: "left", 1: "center", 2: "right"}
+    align_str_map = {"left": "left", "center": "center", "right": "right"}
+    rows_xml: List[str] = []
+
+    for r_idx, row_obj in enumerate(tdata.rows):
+        tr_hdr = '<w:tblHeader/>' if (r_idx == 0 and row_obj.is_header) else ''
+        tr_pr = f'<w:trPr><w:cantSplit/><w:trHeight w:val="{rh}" w:hRule="atLeast"/>{tr_hdr}</w:trPr>'
+        tcs: List[str] = []
+        for c_idx in range(num_cols):
+            w_dxa = col_dxa[c_idx]
+            if c_idx < len(row_obj.cells):
+                cell_obj = row_obj.cells[c_idx]
+                if cell_obj.align in align_str_map:
+                    jc_val = align_str_map[cell_obj.align]
+                elif cell_obj.is_header:
+                    jc_val = "center"
+                else:
+                    jc_val = jc_str_map.get(col_alignments[c_idx], "left")
+                cell_txt = cell_obj.content.strip()
+                if not cell_txt or _BLANK_ONLY_CELL_PAT.match(cell_txt):
+                    runs_xml = ""
+                elif cell_obj.spans:
+                    runs_xml = spans_to_runs_xml(
+                        cell_obj.spans,
+                        font_name=font_name,
+                        font_size_pt=font_size_pt,
+                        default_bold=cell_obj.is_header,
+                        instruction_color_bgr=instruction_color_bgr,
+                        question_color_bgr=question_color_bgr,
+                    )
+                else:
+                    runs_xml = make_run_xml(cell_txt, font_name, font_size_pt, bold=cell_obj.is_header)
+            else:
+                jc_val = jc_str_map.get(col_alignments[c_idx], "left")
+                runs_xml = ""
+            jc_xml = f'<w:jc w:val="{jc_val}"/>' if jc_val != "left" else ''
+            p_xml = f'<w:p><w:pPr><w:spacing w:before="0" w:after="0"/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
+            tcs.append(
+                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+            )
+        rows_xml.append(f'<w:tr>{tr_pr}{"".join(tcs)}</w:tr>')
+
+    tbl_xml = (
+        '<w:tbl>'
+        '<w:tblPr>'
+        f'<w:tblW w:w="{total_dxa}" w:type="dxa"/>'
+        '<w:jc w:val="center"/>'
+        f'{borders_xml}'
+        '<w:tblLayout w:type="fixed"/>'
+        f'<w:tblCellMar><w:top w:w="{pv}" w:type="dxa"/><w:left w:w="{ph}" w:type="dxa"/>'
+        f'<w:bottom w:w="{pv}" w:type="dxa"/><w:right w:w="{ph}" w:type="dxa"/></w:tblCellMar>'
+        '<w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0"/>'
+        '</w:tblPr>'
+        f'<w:tblGrid>{grid_xml}</w:tblGrid>'
+        f'{"".join(rows_xml)}'
+        '</w:tbl>'
+    )
+    return tbl_xml
+
+
+def build_bordered_table_flat_opc(*args, **kwargs) -> str:
+    return wrap_flat_opc(build_bordered_table_xml(*args, **kwargs))
+
+
+def build_rich_box_table_xml(
+    lines_spans: List[Tuple[bool, List[InlineSpan]]],
+    box_width_pt: float,
+    font_name: str,
+    font_size_pt: float,
+    allow_break: bool = False,
+    instruction_color_bgr: Optional[int] = None,
+    question_color_bgr: Optional[int] = None,
+) -> str:
+    """Builds exact 1x1 bordered callout box matching BoxesRendererMixin rich frame pathway."""
+    w_dxa = max(200, pt_to_dxa(box_width_pt))
+    pv = pt_to_dxa(cm_to_pt(0.18))
+    ph = pt_to_dxa(cm_to_pt(0.30))
+    bul_ind = pt_to_dxa(cm_to_pt(0.5))
+    ps: List[str] = []
+    for is_bullet, sp_list in lines_spans:
+        ind_xml = f'<w:ind w:left="{bul_ind}"/>' if is_bullet else ''
+        runs = spans_to_runs_xml(
+            sp_list, font_name, font_size_pt,
+            instruction_color_bgr=instruction_color_bgr,
+            question_color_bgr=question_color_bgr,
+        )
+        ps.append(f'<w:p><w:pPr><w:spacing w:before="20" w:after="20"/>{ind_xml}</w:pPr>{runs}</w:p>')
+    tr_pr = '' if allow_break else '<w:trPr><w:cantSplit/></w:trPr>'
+    tbl_xml = (
+        '<w:tbl><w:tblPr>'
+        f'<w:tblW w:w="{w_dxa}" w:type="dxa"/>'
+        '<w:jc w:val="center"/>'
+        '<w:tblBorders>'
+        '<w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+        '<w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+        '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+        '<w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+        '</w:tblBorders>'
+        '<w:tblLayout w:type="fixed"/>'
+        f'<w:tblCellMar><w:top w:w="{pv}" w:type="dxa"/><w:left w:w="{ph}" w:type="dxa"/>'
+        f'<w:bottom w:w="{pv}" w:type="dxa"/><w:right w:w="{ph}" w:type="dxa"/></w:tblCellMar>'
+        '<w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0"/>'
+        '</w:tblPr>'
+        f'<w:tblGrid><w:gridCol w:w="{w_dxa}"/></w:tblGrid>'
+        f'<w:tr>{tr_pr}<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/></w:tcPr>{"".join(ps)}</w:tc></w:tr>'
+        '</w:tbl>'
+    )
+    return tbl_xml
+
+
+def build_rich_box_table_flat_opc(*args, **kwargs) -> str:
+    return wrap_flat_opc(build_rich_box_table_xml(*args, **kwargs))
+
+
+def build_roundrect_box_para_xml(
+    lines_text: List[str],
+    box_width_pt: float,
+    box_height_pt: float,
+    pad_left_pt: float,
+    pad_right_pt: float,
+    font_name: str,
+    font_size_pt: float,
+    center_lines: bool = False,
+    tab_stops_pt: Optional[List[float]] = None,
+    word_wrap: bool = True,
+    keep_with_next: bool = False,
+    shape_id: int = 1,
+) -> str:
+    """Builds a centered paragraph holding an inline rounded-rectangle Word shape matching
+    BoxesRendererMixin's doc.Shapes.AddShape(5, ...).ConvertToInlineShape() with 0 COM calls."""
+    tabs_xml = ""
+    if tab_stops_pt and len(tab_stops_pt) > 1:
+        t_items = "".join(
+            f'<w:tab w:val="left" w:pos="{pt_to_dxa(tp)}"/>'
+            for tp in tab_stops_pt[1:]
+        )
+        tabs_xml = f'<w:tabs>{t_items}</w:tabs>'
+    jc_inner = '<w:jc w:val="center"/>' if center_lines else ''
+    inner_ps = []
+    for lt in lines_text:
+        run_xml = make_run_xml(lt, font_name, font_size_pt, bold=True, color_hex="000000")
+        inner_ps.append(
+            f'<w:p><w:pPr>{tabs_xml}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>{jc_inner}</w:pPr>{run_xml}</w:p>'
+        )
+    render_h_pt = box_height_pt + (3.0 if len(lines_text) >= 3 else 1.0)
+    wrap_style = "square" if word_wrap else "none"
+    kwn = '<w:keepNext/>' if keep_with_next else ''
+    # arcsize="10923f" matches Word default AddShape(msoShapeRoundedRectangle=5) corner radius (1/6)
+    pict_xml = (
+        '<w:r><w:pict>'
+        f'<v:roundrect id="ULN_RoundBox_{shape_id}" '
+        f'style="width:{box_width_pt:.2f}pt;height:{render_h_pt:.2f}pt;visibility:visible;'
+        f'mso-wrap-style:{wrap_style};v-text-anchor:middle" '
+        'arcsize="10923f" filled="f" stroked="t" strokecolor="#000000" strokeweight="1pt">'
+        f'<v:textbox style="mso-fit-shape-to-text:f" inset="{pad_left_pt:.2f}pt,0pt,{pad_right_pt:.2f}pt,0pt">'
+        f'<w:txbxContent>{"".join(inner_ps)}</w:txbxContent>'
+        '</v:textbox></v:roundrect>'
+        '</w:pict></w:r>'
+    )
+    return (
+        f'<w:p><w:pPr>{kwn}<w:spacing w:before="280" w:after="280"/><w:jc w:val="center"/></w:pPr>'
+        f'{pict_xml}</w:p>'
+    )

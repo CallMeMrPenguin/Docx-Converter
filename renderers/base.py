@@ -8,6 +8,7 @@ import re
 import math
 import threading
 from typing import List, Dict, Any, Optional, Callable
+from renderers.common.fast_com import FastSelectionProxy, flush_sel, invalidate_sel
 
 try:
     import pythoncom
@@ -153,11 +154,17 @@ class ULNWordRenderer(RendererBlocksMixin):
                     found_path = pics[idx]
 
         if found_path:
-            return ensure_word_compatible_image(found_path)
+            img_cache = getattr(self, "_compat_img_cache", None)
+            if img_cache is None:
+                img_cache = {}
+                self._compat_img_cache = img_cache
+            if found_path not in img_cache:
+                img_cache[found_path] = ensure_word_compatible_image(found_path)
+            return img_cache[found_path]
 
         return None
 
-    def configure_document(self, doc):
+    def configure_document(self, doc, blocks: Optional[List[ULNBlock]] = None, fast_styles: bool = False):
         """Applies page setup margins and configures consistent document-level typography styles."""
         self.check_cancellation()
         ps = doc.PageSetup
@@ -168,18 +175,42 @@ class ULNWordRenderer(RendererBlocksMixin):
         ps.LeftMargin = cm_to_pt(self.margin_left)
         ps.RightMargin = cm_to_pt(self.margin_right)
 
+        self._styles_cache = {}
         # Enforce Normal style typography
         try:
             normal_style = doc.Styles("Normal")
-            self.apply_font_family(normal_style.Font, self.font_name, self.font_size)
+            self._styles_cache["Normal"] = normal_style
+            if fast_styles:
+                nf = normal_style.Font
+                nf.Name = self.font_name
+                nf.Size = self.font_size
+            else:
+                self.apply_font_family(normal_style.Font, self.font_name, self.font_size)
         except Exception:
             pass
 
-        # Enforce Heading styles typography
-        for h_idx in range(1, 7):
+        # Collect only Heading levels present in blocks (avoids unused COM RPCs)
+        used_headings = set()
+        if blocks is not None:
+            def _scan_h(blks):
+                for b in blks:
+                    if b.tag in ("H1", "H2", "H3", "H4", "H5", "H6"):
+                        used_headings.add(int(b.tag[1]))
+                    if b.children:
+                        _scan_h(b.children)
+            _scan_h(blocks)
+        else:
+            used_headings = {1, 2, 3, 4, 5, 6}
+
+        for h_idx in sorted(used_headings):
             try:
-                h_style = doc.Styles(f"Heading {h_idx}")
-                self.apply_font_family(h_style.Font, self.font_name)
+                h_name = f"Heading {h_idx}"
+                h_style = doc.Styles(h_name)
+                self._styles_cache[h_name] = h_style
+                if fast_styles:
+                    h_style.Font.Name = self.font_name
+                else:
+                    self.apply_font_family(h_style.Font, self.font_name)
             except Exception:
                 pass
 
@@ -213,28 +244,29 @@ class ULNWordRenderer(RendererBlocksMixin):
 
         try:
             self.check_cancellation()
+            fields = doc.Fields
             for section in doc.Sections:
                 footer = section.Footers(1)  # wdHeaderFooterPrimary = 1
-                self.apply_font_family(footer.Range.Font, self.font_name, 10.0)
-                footer.Range.Text = ""
+                fr = footer.Range
+                self.apply_font_family(fr.Font, self.font_name, 10.0)
+                fr.Text = ""
 
-                sel_range = footer.Range
-                doc.Fields.Add(Range=sel_range, Type=-1, Text="PAGE")  # wdFieldPage = -1
-                footer.Range.InsertAfter(" / ")
-                end_range = footer.Range
-                end_range.Collapse(0)  # wdCollapseEnd = 0
-                doc.Fields.Add(Range=end_range, Type=-1, Text="NUMPAGES")
+                fields.Add(Range=fr, Type=-1, Text="PAGE")  # wdFieldPage = -1
+                fr2 = footer.Range
+                fr2.InsertAfter(" / ")
+                fr2.Collapse(0)  # wdCollapseEnd = 0
+                fields.Add(Range=fr2, Type=-1, Text="NUMPAGES")
 
                 try:
-                    footer.Range.ParagraphFormat.TabStops.ClearAll()
-                    for p in footer.Range.Paragraphs:
-                        p.Alignment = 1  # wdAlignParagraphCenter = 1
-                    footer.Range.ParagraphFormat.Alignment = 1
+                    fr_all = footer.Range
+                    fpf = fr_all.ParagraphFormat
+                    fpf.TabStops.ClearAll()
+                    fpf.Alignment = 1  # wdAlignParagraphCenter = 1
                 except Exception:
                     pass
 
             try:
-                doc.Fields.Update()
+                fields.Update()
             except Exception:
                 pass
         except Exception as e:
@@ -302,10 +334,27 @@ class ULNWordRenderer(RendererBlocksMixin):
     def render(self, blocks: List[ULNBlock], doc, word, is_root: bool = True):
         """Renders parsed ULNBlocks into the active document purely driven by structural AST tags."""
         if is_root:
-            self.configure_document(doc)
+            try:
+                self._word_is_visible = bool(word.Visible)
+            except Exception:
+                self._word_is_visible = False
+            use_xml_batch = not self._word_is_visible
+            self.configure_document(doc, blocks, fast_styles=use_xml_batch)
             self.total_doc_blocks = count_total_render_blocks(blocks)
             self.processed_doc_blocks = 0
-        sel = word.Selection
+            self._fast_sel = FastSelectionProxy(
+                word.Selection,
+                doc=doc,
+                xml_batch=use_xml_batch,
+                font_name=self.font_name,
+                font_size=self.font_size,
+                styles_cache=self._styles_cache,
+            )
+        sel = getattr(self, "_fast_sel", None)
+        if sel is None:
+            sel = FastSelectionProxy(word.Selection)
+            self._fast_sel = sel
+        word_is_visible = getattr(self, "_word_is_visible", False)
 
         printable_width_cm = 21.0 - self.margin_left - self.margin_right
         total_blocks = len(blocks)
@@ -320,7 +369,6 @@ class ULNWordRenderer(RendererBlocksMixin):
                 self.processed_doc_blocks = min(self.total_doc_blocks, self.processed_doc_blocks + 1)
                 self.report_progress(block)
 
-            sel = word.Selection
             sel.Font.Italic = 0
             sel.Font.Bold = 0
             sel.Font.Underline = 0
@@ -328,7 +376,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             if tag == "H1":
                 try:
-                    sel.Style = doc.Styles("Heading 1")
+                    sel.Style = self._styles_cache.get("Heading 1") or doc.Styles("Heading 1")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
@@ -345,7 +393,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             elif tag == "H2":
                 try:
-                    sel.Style = doc.Styles("Heading 2")
+                    sel.Style = self._styles_cache.get("Heading 2") or doc.Styles("Heading 2")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
@@ -363,7 +411,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             elif tag == "H3":
                 try:
-                    sel.Style = doc.Styles("Heading 3")
+                    sel.Style = self._styles_cache.get("Heading 3") or doc.Styles("Heading 3")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
@@ -383,7 +431,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             elif tag == "H4":
                 try:
-                    sel.Style = doc.Styles("Heading 4")
+                    sel.Style = self._styles_cache.get("Heading 4") or doc.Styles("Heading 4")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
@@ -402,7 +450,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             elif tag == "H5":
                 try:
-                    sel.Style = doc.Styles("Heading 5")
+                    sel.Style = self._styles_cache.get("Heading 5") or doc.Styles("Heading 5")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
@@ -421,7 +469,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             elif tag == "H6":
                 try:
-                    sel.Style = doc.Styles("Heading 6")
+                    sel.Style = self._styles_cache.get("Heading 6") or doc.Styles("Heading 6")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
@@ -1038,16 +1086,21 @@ class ULNWordRenderer(RendererBlocksMixin):
                     self.render_pic(sel, doc, block.pic)
                     sel.TypeParagraph()
 
-            try:
-                if word.Visible:
-                    sel = word.Selection
-                    word.ActiveWindow.ScrollIntoView(sel.Range, True)
-            except Exception:
-                pass
+            if word_is_visible:
+                try:
+                    flush_sel(sel)
+                    word.ActiveWindow.ScrollIntoView(sel.raw.Range, True)
+                except Exception:
+                    pass
 
             self.last_rendered_tag = tag
             idx_block += 1
 
         if is_root:
+            was_xml_batch = bool(getattr(sel, "is_xml_batch", False))
+            flush_sel(sel)
             self.apply_page_numbers(doc)
-            self.unify_document_fonts(doc)
+            if not was_xml_batch:
+                self.unify_document_fonts(doc)
+            self._fast_sel = None
+            self._styles_cache = {}

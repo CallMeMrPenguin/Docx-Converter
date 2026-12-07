@@ -4,6 +4,8 @@ import re
 import zipfile
 import html
 import time
+import atexit
+import threading
 from datetime import datetime
 from typing import Dict, Any, Optional, List, Callable
 
@@ -13,9 +15,104 @@ from renderers.base import ULNWordRenderer
 try:
     import pythoncom
     import win32com.client
+    from win32com.client import gencache as _win32_gencache
     pywin32_available = True
 except ImportError:
     pywin32_available = False
+    _win32_gencache = None
+
+
+def _dispatch_word_app():
+    """Creates an early-bound Word.Application COM proxy when gen_py cache is available,
+    eliminating tens of thousands of late-bound TypeLib RPC lookups per document.
+    Falls back cleanly to dynamic Dispatch if gen_py cannot be written (e.g. frozen/read-only)."""
+    if _win32_gencache is not None:
+        try:
+            return _win32_gencache.EnsureDispatch("Word.Application")
+        except Exception:
+            pass
+    return win32com.client.Dispatch("Word.Application")
+
+
+_THREAD_WORD_LOCAL = threading.local()
+_LIVE_SHARED_WORDS: List[Any] = []
+_SHARED_WORDS_LOCK = threading.Lock()
+
+
+def _configure_word_app_opts(word, is_live_view: bool):
+    word.Visible = True if is_live_view else False
+    word.DisplayAlerts = 0  # wdAlertsNone
+    try:
+        word.ScreenUpdating = True if is_live_view else False
+    except Exception:
+        pass
+    try:
+        opts = word.Options
+        opts.CheckSpellingAsYouType = False
+        opts.CheckGrammarAsYouType = False
+        opts.Pagination = False
+    except Exception:
+        pass
+
+
+def close_shared_word():
+    """Cleanly quits any reusable background Word.Application instance owned by the current thread."""
+    w = getattr(_THREAD_WORD_LOCAL, "word", None)
+    if w is not None:
+        _THREAD_WORD_LOCAL.word = None
+        try:
+            w.Quit()
+        except Exception:
+            pass
+        with _SHARED_WORDS_LOCK:
+            try:
+                _LIVE_SHARED_WORDS.remove(w)
+            except ValueError:
+                pass
+    if getattr(_THREAD_WORD_LOCAL, "co_count", 0) > 0:
+        cnt = _THREAD_WORD_LOCAL.co_count
+        _THREAD_WORD_LOCAL.co_count = 0
+        for _ in range(cnt):
+            try:
+                pythoncom.CoUninitialize()
+            except Exception:
+                pass
+
+
+def _atexit_close_all_shared_words():
+    with _SHARED_WORDS_LOCK:
+        items = list(_LIVE_SHARED_WORDS)
+        _LIVE_SHARED_WORDS.clear()
+    for w in items:
+        try:
+            w.Quit()
+        except Exception:
+            pass
+
+
+atexit.register(_atexit_close_all_shared_words)
+
+
+def _acquire_shared_word():
+    """Returns a warm, thread-local hidden Word.Application proxy, recreating if dead."""
+    w = getattr(_THREAD_WORD_LOCAL, "word", None)
+    if w is not None:
+        try:
+            _ = w.Version  # cheap liveness probe
+            return w
+        except Exception:
+            _THREAD_WORD_LOCAL.word = None
+            with _SHARED_WORDS_LOCK:
+                try:
+                    _LIVE_SHARED_WORDS.remove(w)
+                except ValueError:
+                    pass
+    w = _dispatch_word_app()
+    _configure_word_app_opts(w, is_live_view=False)
+    _THREAD_WORD_LOCAL.word = w
+    with _SHARED_WORDS_LOCK:
+        _LIVE_SHARED_WORDS.append(w)
+    return w
 
 
 class ULNCompiler:
@@ -30,6 +127,11 @@ class ULNCompiler:
         self.settings["font_family"] = self.font_name
         self.renderer = ULNWordRenderer(self.settings)
 
+    @staticmethod
+    def close_shared_word():
+        """Closes any warm reusable background Word instance held by the current thread."""
+        close_shared_word()
+
     def compile(
         self,
         uln_text: str,
@@ -38,7 +140,8 @@ class ULNCompiler:
         keep_open: bool = False,
         background_mode: bool = False,
         cancel_check: Optional[Callable[[], bool]] = None,
-        progress_callback: Optional[Callable[[str, float], None]] = None
+        progress_callback: Optional[Callable[[str, float], None]] = None,
+        reuse_word: bool = False,
     ) -> str:
         """
         Compiles raw ULN plain text into a formatted MS Word (.docx) file.
@@ -76,23 +179,14 @@ class ULNCompiler:
             except Exception:
                 pass
 
-            word = win32com.client.Dispatch("Word.Application")
             is_live_view = (visible or keep_open) and not background_mode
-            word.Visible = True if is_live_view else False
-            word.DisplayAlerts = 0  # wdAlertsNone
-
-            try:
-                word.ScreenUpdating = True if is_live_view else False
-            except Exception:
-                pass
-
-            # Disable background spelling, grammar, and pagination checking for consistent speed
-            try:
-                word.Options.CheckSpellingAsYouType = False
-                word.Options.CheckGrammarAsYouType = False
-                word.Options.Pagination = False
-            except Exception:
-                pass
+            using_shared_word = bool(reuse_word and not is_live_view and not keep_open)
+            if using_shared_word:
+                _THREAD_WORD_LOCAL.co_count = getattr(_THREAD_WORD_LOCAL, "co_count", 0) + 1
+                word = _acquire_shared_word()
+            else:
+                word = _dispatch_word_app()
+                _configure_word_app_opts(word, is_live_view=is_live_view)
 
             doc = word.Documents.Add()
             try:
@@ -130,14 +224,8 @@ class ULNCompiler:
             if cancel_check:
                 self.renderer.cancel_check = cancel_check
 
-            # Execute pywin32 rendering
+            # Execute pywin32 rendering (unify_document_fonts already runs at end of renderer.render)
             self.renderer.render(blocks, doc, word)
-
-            # Enforce document-wide font consistency
-            try:
-                self.renderer.unify_document_fonts(doc)
-            except Exception:
-                pass
 
             if cancel_check and cancel_check():
                 raise KeyboardInterrupt("Đã tạm dừng tạo DOCX theo yêu cầu.")
@@ -224,10 +312,13 @@ class ULNCompiler:
                         doc.Close(False)
                 except Exception:
                     pass
-                try:
-                    word.Quit()
-                except Exception:
-                    pass
+                if locals().get("using_shared_word"):
+                    close_shared_word()
+                else:
+                    try:
+                        word.Quit()
+                    except Exception:
+                        pass
                 word = None
                 doc = None
             raise e
@@ -239,7 +330,7 @@ class ULNCompiler:
                         doc.Close(False)
                     except Exception:
                         pass
-                if word:
+                if word and not locals().get("using_shared_word"):
                     try:
                         word.Quit()
                     except Exception:
@@ -254,10 +345,11 @@ class ULNCompiler:
                 doc = None
                 word = None
 
-            try:
-                pythoncom.CoUninitialize()
-            except Exception:
-                pass
+            if not locals().get("using_shared_word"):
+                try:
+                    pythoncom.CoUninitialize()
+                except Exception:
+                    pass
 
     def compile_file(self, input_filepath: str, output_filepath: str, visible: bool = False) -> str:
         """Loads a .txt ULN file and compiles it to DOCX."""
@@ -277,7 +369,7 @@ class ULNCompiler:
         doc = None
         try:
             pythoncom.CoInitialize()
-            word = win32com.client.Dispatch("Word.Application")
+            word = _dispatch_word_app()
             word.Visible = False
             word.DisplayAlerts = 0
             doc = word.Documents.Open(abs_docx)
@@ -414,10 +506,6 @@ def embed_raw_uln_docx(docx_path: str, raw_uln_text: str) -> bool:
                 word.Quit()
             except Exception:
                 pass
-        try:
-            pythoncom.CoUninitialize()
-        except Exception:
-            pass
         try:
             pythoncom.CoUninitialize()
         except Exception:
