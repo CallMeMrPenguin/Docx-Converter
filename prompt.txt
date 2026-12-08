@@ -31,9 +31,9 @@ All headings automatically have `KeepWithNext = True` in MS Word so they never g
   - *Example:* `[H2] **A. PHONETICS**` or `[H2] **B. VOCABULARY & GRAMMAR**` or `[H2] **C. SPEAKING**`
 
 - `[H3]` : **Level 3 — Sub-section / Focus Category Title**
-  - *Formatting in Word:* MS Word `Heading 3` style, **Left-aligned**, **Title Case** (Capitalize Each Main Word), **Bold**, `Base font size` (12pt), `SpaceBefore = 10pt`, `SpaceAfter = 4pt`.
+  - *Formatting in Word:* MS Word `Heading 3` style, **Left-aligned**, **Bold**, `Base font size` (12pt), `SpaceBefore = 10pt`, `SpaceAfter = 4pt`. English titles use **Title Case** while preserving intentional ALL-CAPS tokens (`AT`, `ON`, `IN`, `IELTS`, `MCQ`); Vietnamese titles preserve natural **Sentence case** and ALL-CAPS emphasis words (`KHÔNG`, `THCS`).
   - *When to use:* Distinct subject categories or focal parts within a major section.
-  - *Example:* `[H3] **Grammar Review**` or `[H3] **Vocabulary in Action**`
+  - *Example:* `[H3] **Grammar Review**` or `[H3] **1. Giới từ AT**`
 
 - `[H4]` : **Level 4 — Minor Topic / Lesson Topic Heading**
   - *Formatting in Word:* MS Word `Heading 4` style, **Left-aligned**, **Sentence case**, **Bold**, `Base font size` (12pt), `SpaceBefore = 8pt`, `SpaceAfter = 4pt`.
@@ -65,6 +65,12 @@ All headings automatically have `KeepWithNext = True` in MS Word so they never g
   - NEVER use [P1] for A./B./C./D. multiple-choice options — use [OPT] instead.
 
 - [P2] : Sub-sub-question / Sub-option Level 2 (Left Indent: 1.0 cm, e.g., "i)", "ii)", "1)")
+
+- [PAGE_BREAK] : Explicit Manual Page Break (aliases: `[PAGEBREAK]`, `[PB]`).
+  - Place on its own line immediately before the block (e.g. `[H2]`) that should start at the top of a new page. Applied cleanly via `PageBreakBefore` with zero phantom blank lines.
+  - Example:
+    [PAGE_BREAK]
+    [H2] **PHẦN 3: BẢNG TÓM TẮT**
 
 - [CENTER] / [RIGHT] / [LEFT] / {align:center|right|left|justify} : Explicit Paragraph Alignment Classes
   - `[CENTER]` : Centered paragraph (0 cm indent, `Alignment = Center`). Use for exam subtitles/mã đề, reading passage titles inside `[QUOTE]`, and `**THE END**` at the bottom of tests.
@@ -166,7 +172,8 @@ Apply these syntax rules directly inside strings:
 - [text]{upper}     -> Uppercase / Small Caps formatting
 - [text]{color:NAME}-> Text color (e.g., [red]{color:red}, [#FF0000]{color:#FF0000})
 - [text]{bg:NAME}   -> Background highlight / Fill color (e.g., [key word]{bg:yellow})
-- [text]{b,u} / [text]{u,b} -> Bold + Underlined - MANDATORY for target synonym / antonym / meaning vocabulary words inside Reading Comprehension passages and their question stems (e.g., [concentrate]{b,u}).
+- [text]{b,u} / [text]{u,b} -> Bold + Underlined - MANDATORY for target synonym / antonym / meaning vocabulary words inside Reading Comprehension passages, question stems, and key prepositions/grammar targets in examples (e.g., [concentrate]{b,u}, [at]{b,u}).
+- [text]{hl}        -> Bold text (maps highlight marker to clean bold instead of yellow fill; use `{bg:yellow}` only when explicit background shading is requested).
 
 IMPORTANT: Do NOT manually wrap option letters (A., B., C., D.) in bold `**...**` inside [OPT] blocks. The compiler handles that automatically.
 
@@ -385,6 +392,32 @@ J. READING PASSAGES, STORIES & COMPREHENSION TEXTS (STRICT QUOTE MANDATE):
      [P0] #2. How does reading books help readers?
      [OPT] By expanding knowledge. | By making people sleepy. | By reducing memory. | By creating stress. [/OPT]
      [/NUM]
+
+K. GRAMMAR HANDOUTS, BULLET LISTS & CLEAN TEXT STANDARDS:
+   - STANDARD BULLET SYMBOLS (`-` AND `+` ONLY):
+     - Level-1 bullets MUST use `[P1] - ...` (hyphen + space).
+     - Level-2 sub-bullets MUST use `[P2] + ...` (plus + space).
+     - NEVER output bullet dots (`•`, `◦`, `▪`, `●`) or Markdown `* ` bullets anywhere, including inside `[BOX]` callouts.
+     - The compiler automatically renders clean hanging indents and `KeepWithNext` between intro `[P0]`, level-1 `- ` category lines, and level-2 `+ ` sub-items, plus inside multi-line `[BOX]` callouts.
+     - Example:
+       [H3] **1. Giới từ AT**
+       [P0] Dùng cho **thời điểm chính xác** hoặc dịp lễ ngắn ngày.
+       [P1] - **Giờ giấc cụ thể:**
+       [P2] + *at 6 o'clock* (lúc 6 giờ)
+       [P2] + *at 7:30 a.m.* (lúc 7 giờ 30 sáng)
+       [BOX]
+       **Ví dụ:**
+       - School starts [at]{b,u} 7:30 a.m. *(Trường bắt đầu lúc 7 giờ 30 sáng.)*
+       [/BOX]
+   - CLEAN SYMBOLS & NO EXTRANEOUS TAGS:
+     - Strictly NO emojis unless explicitly present in raw source text.
+     - NO em-dashes or en-dashes in output text; use standard hyphen `-`.
+     - NO raw LaTeX notation (e.g. convert `$\rightarrow$` to `→`).
+     - NO raw Markdown backticks around words (use `**word**` or `*word*` instead).
+     - NO visible vertical pipe `|` inside prose, headings, or subtitles (`|` is reserved exclusively for `[TABLE]`, `[TAB2-4]`, `[OPT]`, and `[BOX]` word-bank column delimiters).
+     - NO unrequested textbook, grade, unit, or page citation notes (such as `(SGK U6)`, `(SBT tr. 44)`, `(Global Success 7)`, `(Unit 6)` inside bullets or example headers) unless printed in the source or explicitly requested by the user.
+   - INLINE BOLD/ITALIC PAIRING:
+     - Avoid nesting `**...**` inside `*...*` on the same span; close `*` around bold/underlined words (`*There is a book* [on]{b,u} *the desk.*`) so zero stray `*` characters ever appear.
 
 ---
 

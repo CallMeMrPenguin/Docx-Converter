@@ -867,6 +867,53 @@
           "All Vietnamese diacritics and IPA characters survive COM rendering and CustomXML round-trip"
         ]
       }
+    },
+    {
+      "id": "grammar_handout_bullets_and_pagebreak",
+      "category": "handouts",
+      "name": "Grammar Handout (Standard -/+ Bullets, Hanging Indents, Vietnamese/ALL-CAPS H3, {hl} Bold, [PAGE_BREAK], Shaded Table/Box)",
+      "rule_ref": "prompt.txt Section 1 ([H3], [PAGE_BREAK]), Section 2 ({hl}), Section K",
+      "renderer_targets": ["core/utils.py", "core/parser.py", "renderers/base.py", "renderers/exercises/boxes.py", "renderers/exercises/tables.py", "renderers/common/ooxml_builder.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[PAGE_BREAK]",
+        "[H2] **PHẦN A: NGỮ PHÁP GIỚI TỪ**",
+        "[H3] **1. Giới từ AT và trường hợp KHÔNG dùng giới từ (IN → ON → AT)**",
+        "[H3] **Prepositions of Time: IN, ON, AT**",
+        "[P0] Dùng [highlight bold]{hl} cho từ khóa và [at]{b,u} cho ví dụ trọng tâm.",
+        "[P1] - **Giờ giấc cụ thể:**",
+        "[P2] + *at 6 o'clock* (lúc 6 giờ)",
+        "[P2] + *at break time* (vào giờ ra chơi)",
+        "[BOX]",
+        "**Ví dụ:**",
+        "- School starts [at]{b,u} 7:30 a.m.",
+        "+ Sub-note inside callout box with hanging indent.",
+        "[/BOX]",
+        "[TABLE]",
+        "[TH] Tiêu chí | IN | ON | AT",
+        "[TR] **Thời gian** | Tháng, năm | Thứ, ngày | Giờ chính xác",
+        "[/TABLE]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["PAGE_BREAK", "H2", "H3", "H3", "P0", "P1", "P2", "P2", "BOX", "TABLE"],
+        "docx_tables": 2,
+        "expected_substrings": [
+          "1. Giới từ AT và trường hợp KHÔNG dùng giới từ (IN → ON → AT)",
+          "Prepositions of Time: IN, ON, AT",
+          "highlight bold",
+          "- Giờ giấc cụ thể:",
+          "+ at 6 o'clock (lúc 6 giờ)"
+        ],
+        "checks": [
+          "[PAGE_BREAK] applies PageBreakBefore=True on following H2 with zero blank line",
+          "Vietnamese H3 preserves sentence case and ALL-CAPS AT/KHÔNG/IN/ON",
+          "English H3 applies Title Case while preserving ALL-CAPS IN/ON/AT",
+          "[highlight bold]{hl} renders with w:b (bold)",
+          "Literal - and + bullets use hanging indents with KeepWithNext on parent lines",
+          "BOX renders #F7F8FA fill and level-1/level-2 hanging indents",
+          "TABLE header row renders #ECEFF4 fill"
+        ]
+      }
     }
   ]
 }

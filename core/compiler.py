@@ -4,8 +4,11 @@ import re
 import zipfile
 import html
 import time
+import shutil
+import tempfile
 import atexit
 import threading
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from typing import Dict, Any, Optional, List, Callable
 
@@ -351,29 +354,55 @@ class ULNCompiler:
                 except Exception:
                     pass
 
-    def compile_file(self, input_filepath: str, output_filepath: str, visible: bool = False) -> str:
-        """Loads a .txt ULN file and compiles it to DOCX."""
+    def compile_file(
+        self,
+        input_filepath: str,
+        output_filepath: str,
+        visible: bool = False,
+        background_mode: Optional[bool] = None,
+    ) -> str:
+        """Loads a .txt/.uln ULN file and compiles it to DOCX (fast XML batch when headless)."""
         with open(input_filepath, "r", encoding="utf-8") as f:
             uln_text = f.read()
-        return self.compile(uln_text, output_filepath, visible=visible)
+        bg = (not visible) if background_mode is None else bool(background_mode)
+        return self.compile(uln_text, output_filepath, visible=visible, background_mode=bg)
 
     def convert_docx_to_pdf(self, docx_path: str, pdf_path: str) -> bool:
-        """Converts DOCX to PDF using pywin32 COM (Word native engine)."""
+        """Converts DOCX to PDF using pywin32 COM (Word native engine).
+        Stages input through a temp folder when inside Downloads to avoid Word Protected View hangs."""
         if not pywin32_available:
             return False
 
         abs_docx = os.path.abspath(docx_path)
         abs_pdf = os.path.abspath(pdf_path)
+        pdf_dir = os.path.dirname(abs_pdf)
+        if pdf_dir:
+            os.makedirs(pdf_dir, exist_ok=True)
+
+        needs_stage = "downloads" in os.path.normpath(abs_docx).lower().split(os.sep)
+        tmp_dir_ctx = tempfile.TemporaryDirectory(prefix="uln_pdf_") if needs_stage else None
 
         word = None
         doc = None
         try:
+            open_docx = abs_docx
+            out_pdf = abs_pdf
+            if tmp_dir_ctx is not None:
+                open_docx = os.path.join(tmp_dir_ctx.name, os.path.basename(abs_docx))
+                out_pdf = os.path.join(tmp_dir_ctx.name, os.path.basename(abs_pdf))
+                shutil.copy2(abs_docx, open_docx)
+
             pythoncom.CoInitialize()
             word = _dispatch_word_app()
             word.Visible = False
             word.DisplayAlerts = 0
-            doc = word.Documents.Open(abs_docx)
-            doc.SaveAs2(abs_pdf, FileFormat=17)  # wdFormatPDF = 17
+            doc = word.Documents.Open(open_docx, ReadOnly=True)
+            doc.ExportAsFixedFormat(out_pdf, 17)  # wdExportFormatPDF = 17
+            doc.Close(False)
+            doc = None
+
+            if tmp_dir_ctx is not None and os.path.exists(out_pdf):
+                shutil.copy2(out_pdf, abs_pdf)
             return os.path.exists(abs_pdf)
         except Exception as e:
             print(f"[ULNCompiler] PDF export failed: {e}")
@@ -393,6 +422,42 @@ class ULNCompiler:
                 pythoncom.CoUninitialize()
             except Exception:
                 pass
+            if tmp_dir_ctx is not None:
+                try:
+                    tmp_dir_ctx.cleanup()
+                except Exception:
+                    pass
+
+
+_W_T_TAG = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
+_AUDIT_PATTERNS = {
+    "uln_tags": re.compile(
+        r"\[/?(?:H[1-6]|P[0-2]|BOX|WORDBANK|TABLE|TH|TR|TD|CENTER|RIGHT|LEFT|JUSTIFY|QUOTE|NUM|OPT|TAB[2-4]?|PIC_GRID|INS|PAGE_BREAK|PAGEBREAK|PB)\b[^\]]*\]",
+        re.IGNORECASE,
+    ),
+    "inline_braces": re.compile(r"\{(?:[biu]|hl|highlight|upper|color:[^}]+|bg:[^}]+|align:[^}]+)(?:,[a-z0-9#:-]+)*\}", re.IGNORECASE),
+    "asterisks": re.compile(r"\*"),
+    "bullet_dots": re.compile(r"[\u2022\u25e6\u25aa\u25cf\u25cb\u2023]"),
+    "em_en_dashes": re.compile(r"[\u2013\u2014]"),
+    "pipes": re.compile(r"\|"),
+    "latex": re.compile(r"(?:\$|\\rightarrow|\\leftarrow|\\leftrightarrow)"),
+    "backticks": re.compile(r"`"),
+    "emojis": re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]"),
+    "blank_tags": re.compile(r"<blank>", re.IGNORECASE),
+}
+
+
+def audit_docx(docx_path: str) -> Dict[str, List[str]]:
+    """Audits a compiled .docx for ZIP integrity, leaked ULN tags, asterisks, bullet dots, dashes, pipes, LaTeX, and emojis."""
+    findings: Dict[str, List[str]] = {}
+    with zipfile.ZipFile(docx_path, "r") as zf:
+        bad = zf.testzip()
+        findings["zip_crc_error"] = [str(bad)] if bad is not None else []
+        root = ET.fromstring(zf.read("word/document.xml"))
+    full_text = "".join(el.text or "" for el in root.iter(_W_T_TAG))
+    for key, pat in _AUDIT_PATTERNS.items():
+        findings[key] = pat.findall(full_text)
+    return findings
 
 
 def extract_raw_uln(docx_path: str) -> Optional[str]:

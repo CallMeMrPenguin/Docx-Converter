@@ -318,13 +318,23 @@ class TableRendererMixin:
         col_alignments = self.compute_table_col_alignments(tdata, num_cols)
 
         # Ultra-fast Flat-OPC XML path for text-only tables (zero COM calls when appended to XML batch!)
+        is_compact = bool(getattr(self, "compact", False))
+        hdr_fill = getattr(self, "table_header_shading", "ECEFF4")
         if not has_pic:
             try:
                 ins_col = parse_color_to_rgb_int(getattr(self, "instruction_color", None))
                 q_col = parse_color_to_rgb_int(getattr(self, "question_color", None))
+                total_chars = sum(len(c.content.strip()) for r in tdata.rows for c in r.cells)
+                is_dense_text = is_compact and total_chars >= 160
+                tbl_font_pt = max(9.5, font_size - 1.0) if is_dense_text else font_size
                 tbl_xml = build_bordered_table_xml(
-                    tdata, col_widths_pt, col_alignments, font_name, font_size,
+                    tdata, col_widths_pt, col_alignments, font_name, tbl_font_pt,
                     instruction_color_bgr=ins_col, question_color_bgr=q_col,
+                    pad_v_cm=0.07 if is_compact else 0.14,
+                    pad_h_cm=0.15 if is_compact else 0.20,
+                    row_height_cm=0.0 if is_dense_text else 0.68,
+                    header_fill=hdr_fill,
+                    line_twips=218 if is_dense_text else None,
                 )
                 queued = hasattr(sel, "append_block_xml") and sel.append_block_xml(tbl_xml)
                 if not queued:
@@ -429,6 +439,10 @@ class TableRendererMixin:
         if tdata.rows and tdata.rows[0].is_header:
             try:
                 tbl.Rows(1).HeadingFormat = -1  # Repeat header row across page breaks
+                if hdr_fill and not tdata.borderless:
+                    hdr_bgr = parse_color_to_rgb_int(f"#{str(hdr_fill).lstrip('#')}")
+                    if hdr_bgr is not None:
+                        tbl.Rows(1).Shading.BackgroundPatternColor = hdr_bgr
             except Exception:
                 pass
 

@@ -177,9 +177,18 @@ class BoxesRendererMixin:
             )
 
             if is_rich_frame:
+                def _box_bullet_level(line_s: str) -> int:
+                    if re.match(r'^\+\)?\s+', line_s):
+                        return 2
+                    if re.match(r'^[-•]\s+', line_s):
+                        return 1
+                    return 0
+
+                is_compact = bool(getattr(self, "compact", False))
+                box_fill = getattr(self, "box_shading", "F7F8FA")
                 try:
                     lines_spans = [
-                        (bool(re.match(r'^[-•]\s+', l_txt)), parse_inline_spans(l_txt))
+                        (_box_bullet_level(l_txt), parse_inline_spans(l_txt))
                         for l_txt in lines
                     ]
                     ins_col = parse_color_to_rgb_int(getattr(self, "instruction_color", None))
@@ -188,6 +197,7 @@ class BoxesRendererMixin:
                         lines_spans, printable_width_pt, font_name, font_size,
                         allow_break=(len(lines) > 14),
                         instruction_color_bgr=ins_col, question_color_bgr=q_col,
+                        box_fill=box_fill, compact=is_compact,
                     )
                     queued = hasattr(sel, "append_block_xml") and sel.append_block_xml(tbl_xml)
                     if not queued:
@@ -201,8 +211,8 @@ class BoxesRendererMixin:
                     pf_a.LeftIndent = 0
                     pf_a.RightIndent = 0
                     pf_a.FirstLineIndent = 0
-                    pf_a.SpaceBefore = 4
-                    pf_a.SpaceAfter = 4
+                    pf_a.SpaceBefore = 2 if is_compact else 4
+                    pf_a.SpaceAfter = 2 if is_compact else 4
                     pf_a.Alignment = 0
                     self.last_rendered_tag = "BOX"
                     return
@@ -229,11 +239,15 @@ class BoxesRendererMixin:
                     except Exception:
                         pass
                     try:
-                        tbl.TopPadding = cm_to_pt(0.18)
-                        tbl.BottomPadding = cm_to_pt(0.18)
-                        tbl.LeftPadding = cm_to_pt(0.30)
-                        tbl.RightPadding = cm_to_pt(0.30)
+                        tbl.TopPadding = cm_to_pt(0.12 if is_compact else 0.16)
+                        tbl.BottomPadding = cm_to_pt(0.12 if is_compact else 0.16)
+                        tbl.LeftPadding = cm_to_pt(0.28)
+                        tbl.RightPadding = cm_to_pt(0.28)
                         tbl.Rows(1).AllowBreakAcrossPages = (len(lines) > 14)
+                        if box_fill:
+                            fill_bgr = parse_color_to_rgb_int(f"#{str(box_fill).lstrip('#')}")
+                            if fill_bgr is not None:
+                                tbl.Cell(1, 1).Shading.BackgroundPatternColor = fill_bgr
                     except Exception:
                         pass
 
@@ -249,11 +263,18 @@ class BoxesRendererMixin:
                     cell_sel = sel
 
                     for l_idx, line_txt in enumerate(lines):
-                        is_bullet = bool(re.match(r'^[-•]\s+', line_txt))
-                        cell_sel.ParagraphFormat.LeftIndent = cm_to_pt(0.5) if is_bullet else 0
-                        cell_sel.ParagraphFormat.FirstLineIndent = 0
-                        cell_sel.ParagraphFormat.SpaceBefore = 1
-                        cell_sel.ParagraphFormat.SpaceAfter = 1
+                        b_lvl = _box_bullet_level(line_txt)
+                        if b_lvl >= 2:
+                            cell_sel.ParagraphFormat.LeftIndent = cm_to_pt(1.15)
+                            cell_sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.35)
+                        elif b_lvl == 1:
+                            cell_sel.ParagraphFormat.LeftIndent = cm_to_pt(0.70)
+                            cell_sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.30)
+                        else:
+                            cell_sel.ParagraphFormat.LeftIndent = 0
+                            cell_sel.ParagraphFormat.FirstLineIndent = 0
+                        cell_sel.ParagraphFormat.SpaceBefore = 0.6 if is_compact else 1
+                        cell_sel.ParagraphFormat.SpaceAfter = 0.6 if is_compact else 1
                         cell_sel.ParagraphFormat.LineSpacingRule = 0
                         cell_sel.ParagraphFormat.Alignment = 0
                         self.write_inline_spans(cell_sel, parse_inline_spans(line_txt))

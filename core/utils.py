@@ -165,10 +165,19 @@ def split_line_into_option_items(line_text: str) -> List[str]:
     return [line_text.strip()]
 
 
+_VI_DIACRITIC_PAT = re.compile(
+    r'[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ'
+    r'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]'
+)
+
+
 def apply_title_case_to_text(text: str) -> str:
-    """Capitalizes first letter of each main word, preserving Roman numerals."""
+    """Capitalizes main words for English titles while preserving Roman numerals and intentional ALL-CAPS tokens.
+    For Vietnamese text (containing Vietnamese diacritics), applies natural sentence casing instead."""
     if not text:
         return text
+    if _VI_DIACRITIC_PAT.search(text):
+        return apply_sentence_case_to_text(text)
     minor_words = {'a', 'an', 'the', 'and', 'but', 'or', 'for', 'nor', 'on', 'at', 'to', 'from', 'by', 'with', 'in', 'of', 'off'}
     words = text.split(' ')
     cased_words = []
@@ -181,7 +190,10 @@ def apply_title_case_to_text(text: str) -> str:
             cased_words.append(w)
             continue
         pre, core, post = m.group(1), m.group(2), m.group(3)
-        if re.match(r'^(?:[IVXLCDM]+|[A-Z]|\d+)$', core, re.IGNORECASE) and len(core) <= 4 and core.upper() in ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "A", "B", "C", "D", "E", "F", "G"]:
+        alpha_count = sum(1 for ch in core if ch.isalpha())
+        if alpha_count >= 2 and core.isupper():
+            cased_words.append(f"{pre}{core}{post}")
+        elif re.match(r'^(?:[IVXLCDM]+|[A-Z]|\d+)$', core, re.IGNORECASE) and len(core) <= 4 and core.upper() in ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "A", "B", "C", "D", "E", "F", "G"]:
             cased_words.append(f"{pre}{core.upper()}{post}")
         elif idx == 0 or idx == len(words) - 1 or core.lower() not in minor_words:
             cased_words.append(f"{pre}{core.capitalize()}{post}")

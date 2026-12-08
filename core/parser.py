@@ -116,7 +116,7 @@ def parse_inline_spans(
                 elif mod.startswith('bg:'):
                     bg_color = mod.split(':', 1)[1].strip()
                 elif mod in ['hl', 'highlight']:
-                    bold = True
+                    b_flag = True
                 elif mod.startswith('hl:'):
                     bg_color = mod.split(':', 1)[1].strip() or 'yellow'
 
@@ -469,11 +469,14 @@ class ULNParser:
             if not trimmed:
                 continue
 
-            tag_match = re.match(r'^\[(H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS)\]\s*(.*)$', trimmed, re.IGNORECASE)
+            tag_match = re.match(r'^\[(H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS|PAGE_BREAK|PAGEBREAK|PB)\]\s*(.*)$', trimmed, re.IGNORECASE)
 
             if tag_match:
                 tag = tag_match.group(1).upper()
                 rest_content = tag_match.group(2)
+                if tag in ("PAGE_BREAK", "PAGEBREAK", "PB"):
+                    blocks.append(ULNBlock(tag="PAGE_BREAK"))
+                    continue
                 block_align = None
                 if tag in ("CENTER", "RIGHT", "LEFT", "JUSTIFY"):
                     block_align = tag.lower()

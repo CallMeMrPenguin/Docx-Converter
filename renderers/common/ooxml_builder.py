@@ -176,6 +176,13 @@ def wrap_flat_opc(body_inner_xml: str) -> str:
     return f"{_FLAT_OPC_HEAD}{body_inner_xml}{_FLAT_OPC_TAIL}"
 
 
+def _clean_fill_hex(val: Optional[str]) -> str:
+    if not val:
+        return ""
+    h = str(val).strip().lstrip("#").upper()
+    return h if re.match(r'^[0-9A-F]{6}$', h) else ""
+
+
 def build_bordered_table_xml(
     tdata: ULNTableData,
     col_widths_pt: List[float],
@@ -188,6 +195,8 @@ def build_bordered_table_xml(
     pad_v_cm: float = 0.15,
     pad_h_cm: float = 0.20,
     row_height_cm: float = 0.68,
+    header_fill: Optional[str] = "ECEFF4",
+    line_twips: Optional[int] = None,
 ) -> str:
     """Builds exact WordprocessingML matching TableRendererMixin.render_table down to single twips."""
     num_cols = len(col_widths_pt)
@@ -195,7 +204,9 @@ def build_bordered_table_xml(
     total_dxa = sum(col_dxa)
     pv = pt_to_dxa(cm_to_pt(pad_v_cm))
     ph = pt_to_dxa(cm_to_pt(pad_h_cm))
-    rh = pt_to_dxa(cm_to_pt(row_height_cm))
+    rh = pt_to_dxa(cm_to_pt(row_height_cm)) if row_height_cm and row_height_cm > 0 else 0
+    hdr_hex = "" if tdata.borderless else _clean_fill_hex(header_fill)
+    line_attr = f' w:line="{line_twips}" w:lineRule="auto"' if line_twips else ''
 
     if tdata.borderless:
         borders_xml = (
@@ -223,12 +234,15 @@ def build_bordered_table_xml(
 
     for r_idx, row_obj in enumerate(tdata.rows):
         tr_hdr = '<w:tblHeader/>' if (r_idx == 0 and row_obj.is_header) else ''
-        tr_pr = f'<w:trPr><w:cantSplit/><w:trHeight w:val="{rh}" w:hRule="atLeast"/>{tr_hdr}</w:trPr>'
+        tr_h_xml = f'<w:trHeight w:val="{rh}" w:hRule="atLeast"/>' if rh > 0 else ''
+        tr_pr = f'<w:trPr><w:cantSplit/>{tr_h_xml}{tr_hdr}</w:trPr>'
         tcs: List[str] = []
         for c_idx in range(num_cols):
             w_dxa = col_dxa[c_idx]
+            is_hdr_cell = False
             if c_idx < len(row_obj.cells):
                 cell_obj = row_obj.cells[c_idx]
+                is_hdr_cell = bool(cell_obj.is_header)
                 if cell_obj.align in align_str_map:
                     jc_val = align_str_map[cell_obj.align]
                 elif cell_obj.is_header:
@@ -253,9 +267,10 @@ def build_bordered_table_xml(
                 jc_val = jc_str_map.get(col_alignments[c_idx], "left")
                 runs_xml = ""
             jc_xml = f'<w:jc w:val="{jc_val}"/>' if jc_val != "left" else ''
-            p_xml = f'<w:p><w:pPr><w:spacing w:before="0" w:after="0"/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
+            shd_xml = f'<w:shd w:val="clear" w:color="auto" w:fill="{hdr_hex}"/>' if (hdr_hex and (is_hdr_cell or row_obj.is_header)) else ''
+            p_xml = f'<w:p><w:pPr><w:spacing w:before="0" w:after="0"{line_attr}/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
             tcs.append(
-                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{shd_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
             )
         rows_xml.append(f'<w:tr>{tr_pr}{"".join(tcs)}</w:tr>')
 
@@ -282,28 +297,44 @@ def build_bordered_table_flat_opc(*args, **kwargs) -> str:
 
 
 def build_rich_box_table_xml(
-    lines_spans: List[Tuple[bool, List[InlineSpan]]],
+    lines_spans: List[Tuple[int, List[InlineSpan]]],
     box_width_pt: float,
     font_name: str,
     font_size_pt: float,
     allow_break: bool = False,
     instruction_color_bgr: Optional[int] = None,
     question_color_bgr: Optional[int] = None,
+    box_fill: Optional[str] = "F7F8FA",
+    compact: bool = False,
 ) -> str:
-    """Builds exact 1x1 bordered callout box matching BoxesRendererMixin rich frame pathway."""
+    """Builds exact 1x1 bordered callout box matching BoxesRendererMixin rich frame pathway.
+    Supports level-1 ('- ') and level-2 ('+ ') hanging indents and optional subtle fill shading."""
     w_dxa = max(200, pt_to_dxa(box_width_pt))
-    pv = pt_to_dxa(cm_to_pt(0.18))
-    ph = pt_to_dxa(cm_to_pt(0.30))
-    bul_ind = pt_to_dxa(cm_to_pt(0.5))
+    pv = pt_to_dxa(cm_to_pt(0.12 if compact else 0.16))
+    ph = pt_to_dxa(cm_to_pt(0.28))
+    l1_left = pt_to_dxa(cm_to_pt(0.70))
+    l1_hang = pt_to_dxa(cm_to_pt(0.30))
+    l2_left = pt_to_dxa(cm_to_pt(1.15))
+    l2_hang = pt_to_dxa(cm_to_pt(0.35))
+    sp_v = 12 if compact else 20
+    line_attr = ' w:line="240" w:lineRule="auto"' if compact else ''
+    fill_hex = _clean_fill_hex(box_fill)
+    shd_xml = f'<w:shd w:val="clear" w:color="auto" w:fill="{fill_hex}"/>' if fill_hex else ''
     ps: List[str] = []
-    for is_bullet, sp_list in lines_spans:
-        ind_xml = f'<w:ind w:left="{bul_ind}"/>' if is_bullet else ''
+    for bullet_lvl, sp_list in lines_spans:
+        lvl = int(bullet_lvl)
+        if lvl >= 2:
+            ind_xml = f'<w:ind w:left="{l2_left}" w:hanging="{l2_hang}"/>'
+        elif lvl == 1:
+            ind_xml = f'<w:ind w:left="{l1_left}" w:hanging="{l1_hang}"/>'
+        else:
+            ind_xml = ''
         runs = spans_to_runs_xml(
             sp_list, font_name, font_size_pt,
             instruction_color_bgr=instruction_color_bgr,
             question_color_bgr=question_color_bgr,
         )
-        ps.append(f'<w:p><w:pPr><w:spacing w:before="20" w:after="20"/>{ind_xml}</w:pPr>{runs}</w:p>')
+        ps.append(f'<w:p><w:pPr><w:spacing w:before="{sp_v}" w:after="{sp_v}"{line_attr}/>{ind_xml}</w:pPr>{runs}</w:p>')
     tr_pr = '' if allow_break else '<w:trPr><w:cantSplit/></w:trPr>'
     tbl_xml = (
         '<w:tbl><w:tblPr>'
@@ -321,7 +352,7 @@ def build_rich_box_table_xml(
         '<w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="0"/>'
         '</w:tblPr>'
         f'<w:tblGrid><w:gridCol w:w="{w_dxa}"/></w:tblGrid>'
-        f'<w:tr>{tr_pr}<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/></w:tcPr>{"".join(ps)}</w:tc></w:tr>'
+        f'<w:tr>{tr_pr}<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{shd_xml}</w:tcPr>{"".join(ps)}</w:tc></w:tr>'
         '</w:tbl>'
     )
     return tbl_xml
