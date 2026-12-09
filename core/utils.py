@@ -202,6 +202,20 @@ def apply_title_case_to_text(text: str) -> str:
     return ' '.join(cased_words)
 
 
+_IPA_SLASH_PAT = re.compile(r'(?<![A-Za-z0-9])(/[^/\s]{1,10}/)(?![A-Za-z0-9])')
+
+
+def uppercase_preserve_ipa(text: str) -> str:
+    """Uppercases heading text while preserving standalone IPA slash tokens like /æ/, /ɑː/, /e/, /h/, /r/."""
+    if not text or "/" not in text:
+        return text.upper() if text else text
+    parts = _IPA_SLASH_PAT.split(text)
+    return "".join(
+        p if (len(p) >= 3 and p.startswith("/") and p.endswith("/") and _IPA_SLASH_PAT.fullmatch(p)) else p.upper()
+        for p in parts
+    )
+
+
 def apply_sentence_case_to_text(text: str) -> str:
     """Capitalizes ONLY first letter of the sentence, preserving Roman/number prefix and proper nouns."""
     if not text:
@@ -226,6 +240,7 @@ __all__ = [
     "split_line_into_option_items",
     "apply_title_case_to_text",
     "apply_sentence_case_to_text",
+    "uppercase_preserve_ipa",
     "SUPPORTED_IMAGE_EXTENSIONS",
     "ensure_word_compatible_image",
     "cm_to_pt",

@@ -1,6 +1,7 @@
 import re
 from typing import List, Optional
 from core.models import InlineSpan, PicInfo
+from core.utils import uppercase_preserve_ipa
 from core.parser import parse_pic_tag
 from renderers.common.units_and_colors import parse_color_to_rgb_int, HIGHLIGHT_NAME_TO_INDEX
 
@@ -108,9 +109,9 @@ class InlineWriterMixin:
                         f.Underline = 0
                         sel.TypeText('___________')
                     else:
-                        sel.TypeText(part.upper() if is_upper else part)
+                        sel.TypeText(uppercase_preserve_ipa(part) if is_upper else part)
             else:
-                sel.TypeText(text.upper() if is_upper else text)
+                sel.TypeText(uppercase_preserve_ipa(text) if is_upper else text)
 
             if span.bg_color:
                 if is_xml_batch:

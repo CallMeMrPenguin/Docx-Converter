@@ -6,6 +6,7 @@ single-RPC `Range.InsertXML()` insertion into MS Word via pywin32 COM.
 import re
 from typing import List, Optional, Tuple
 from core.models import InlineSpan, ULNTableData
+from core.utils import uppercase_preserve_ipa
 from renderers.common.units_and_colors import cm_to_pt, parse_color_to_rgb_int
 
 _INLINE_TOKEN_PAT = re.compile(
@@ -166,9 +167,9 @@ def spans_to_runs_xml(
                 elif _BLANK_PAT.match(part):
                     out.append(make_run_xml(blank_str, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
                 else:
-                    out.append(make_run_xml(part.upper() if up else part, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+                    out.append(make_run_xml(uppercase_preserve_ipa(part) if up else part, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
         else:
-            out.append(make_run_xml(txt.upper() if up else txt, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+            out.append(make_run_xml(uppercase_preserve_ipa(txt) if up else txt, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
     return "".join(out)
 
 
