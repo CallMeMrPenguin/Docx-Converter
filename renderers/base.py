@@ -1349,7 +1349,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                     tr.Font.Size = toc_font_sz
                     tr.Font.Color = 0
                     tr.Font.Underline = 0
-                    tr.Font.Bold = False
+                    tr.Font.Bold = True
                     for tp in tr.Paragraphs:
                         tpf = tp.Format
                         tpf.TabStops.ClearAll()

@@ -335,8 +335,8 @@ class TableRendererMixin:
                 tbl_xml = build_bordered_table_xml(
                     tdata, col_widths_pt, col_alignments, font_name, tbl_font_pt,
                     instruction_color_bgr=ins_col, question_color_bgr=q_col,
-                    pad_v_cm=0.05 if (is_compact and bw_print) else (0.10 if is_compact else 0.15),
-                    pad_h_cm=0.15 if is_compact else 0.20,
+                    pad_v_cm=0.15 if (is_compact and bw_print) else (0.10 if is_compact else 0.15),
+                    pad_h_cm=0.25 if (is_compact and bw_print) else (0.20 if is_compact else 0.25),
                     row_height_cm=0.0 if is_dense_text else 0.50,
                     header_fill=hdr_fill,
                     line_twips=240 if is_dense_text else None,

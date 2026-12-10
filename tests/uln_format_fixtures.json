@@ -949,7 +949,7 @@
       "description": "Cover [TITLE], native dynamic Word [TOC: 1-1], centered 14pt Heading 1 unit title, and 11pt minimum dense table.",
       "uln_lines": [
         "[TITLE] SAMPLE VOCABULARY BOOK",
-        "[H2] {align:center} MỤC LỤC",
+        "[H2] MỤC LỤC",
         "[TOC: 1-1]",
         "[PAGE_BREAK]",
         "[H1] UNIT 1: MY NEW SCHOOL",
