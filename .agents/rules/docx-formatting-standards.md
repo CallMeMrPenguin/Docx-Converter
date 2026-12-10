@@ -7,6 +7,9 @@ description: Typography, bullet symbols, emphasis, character hygiene, and clean-
 
 ## Layout & Block Tags
 - Default font: `Times New Roman`. Compiler margin settings are always in **cm** (never inches).
+- **Font size bounds (strict):** Minimum font size anywhere in generated `.docx` files is **`11pt`** (body text, table cells, legends, TOC entries, and footer page numbers — never shrink dense tables below `11pt`). Maximum normal font size is **`13pt`**, with the exception that **major headings** (`[TITLE]`, `[H1]`, major `UNIT` headings) may be **1 size larger (`14pt`)**.
+- **Native Word Table of Contents:** Always use Word's built-in dynamic Table of Contents field via **`[TOC]`** (or **`[TOC: 1-1]`** / **`[TOC: 1-2]`** backed by `doc.TablesOfContents.Add(...)` with dot leaders, hyperlinks, and live `F9` update) — never build a manual `[TABLE]` filled with hard-coded page numbers. Use `[TITLE]` for the document title and `[CENTER]` for the `MỤC LỤC` label so they do not list themselves inside `[TOC]`.
+- **Major headings centered:** Center-align major document headings and `UNIT` / `BÀI` / `CHAPTER` / `PART` headings (`Alignment = 1`, native Word `Heading 1` / `Heading 2`).
 - **No borderless tables (`[TABLE: borderless]` is forbidden).** Use native paragraph tab stops (`[TAB2]`, `[TAB3]`, `[TAB4]`) for side-by-side layouts and reserve `[TABLE] ... [/TABLE]` strictly for visible bordered grid tables.
 - Reading passages, articles, stories, emails, and dialogues with narrative text must always use `[QUOTE] ... [/QUOTE]`, never `[BOX]`.
 - Use `[BOX] ... [/BOX]` only for grammar formulas, rule callouts, example blocks, or framed word banks.

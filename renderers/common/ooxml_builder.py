@@ -49,12 +49,12 @@ _FLAT_OPC_HEAD = (
     '<pkg:part pkg:name="/word/styles.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml">'
     '<pkg:xmlData><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
-    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
-    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
-    '<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
-    '<w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
-    '<w:style w:type="paragraph" w:styleId="Heading5"><w:name w:val="heading 5"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
-    '<w:style w:type="paragraph" w:styleId="Heading6"><w:name w:val="heading 6"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="2"/></w:pPr></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading4"><w:name w:val="heading 4"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="3"/></w:pPr></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading5"><w:name w:val="heading 5"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="4"/></w:pPr></w:style>'
+    '<w:style w:type="paragraph" w:styleId="Heading6"><w:name w:val="heading 6"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="5"/></w:pPr></w:style>'
     '</w:styles></pkg:xmlData></pkg:part>'
     '<pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml">'
     '<pkg:xmlData><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
@@ -199,6 +199,7 @@ def build_bordered_table_xml(
     header_fill: Optional[str] = "ECEFF4",
     line_twips: Optional[int] = None,
     bw_print: bool = False,
+    header_font_size_pt: Optional[float] = None,
 ) -> str:
     """Builds exact WordprocessingML matching TableRendererMixin.render_table down to single twips."""
     num_cols = len(col_widths_pt)
@@ -301,19 +302,20 @@ def build_bordered_table_xml(
                 else:
                     jc_val = jc_str_map.get(col_alignments[c_idx], "left")
                 cell_txt = cell_obj.content.strip()
+                eff_sz = header_font_size_pt if (header_font_size_pt and (cell_obj.is_header or row_obj.is_header)) else font_size_pt
                 if not cell_txt or _BLANK_ONLY_CELL_PAT.match(cell_txt):
                     runs_xml = ""
                 elif cell_obj.spans:
                     runs_xml = spans_to_runs_xml(
                         cell_obj.spans,
                         font_name=font_name,
-                        font_size_pt=font_size_pt,
+                        font_size_pt=eff_sz,
                         default_bold=cell_obj.is_header,
                         instruction_color_bgr=instruction_color_bgr,
                         question_color_bgr=question_color_bgr,
                     )
                 else:
-                    runs_xml = make_run_xml(cell_txt, font_name, font_size_pt, bold=cell_obj.is_header)
+                    runs_xml = make_run_xml(cell_txt, font_name, eff_sz, bold=cell_obj.is_header)
             else:
                 jc_val = jc_str_map.get(col_alignments[c_idx], "left")
                 runs_xml = ""

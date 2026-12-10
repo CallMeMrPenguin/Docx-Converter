@@ -421,6 +421,10 @@ K. GRAMMAR HANDOUTS, BULLET LISTS & CLEAN TEXT STANDARDS:
    - FIXED COLUMN RATIOS & GROUPED TABLE SUB-ROWS:
      - For dense multi-section reference/vocabulary tables, lock proportional widths across tables using `[TABLE: cols=4.5, 22.5, 7.5, 22.5, 43.0]`.
      - Use `[TR_SUB]` directly beneath a `[TR]` row for horizontally aligned continuation rows (such as word families or `(UK)`/`(US)` pairs); column 1 merges vertically automatically with a subtle hairline divider between grouped siblings.
+   - NATIVE WORD TABLE OF CONTENTS, HEADINGS & FONT-SIZE BOUNDS:
+     - Use `[TOC]` (or `[TOC: 1-1]`, `[TOC: 1-2]`) to insert Word's built-in dynamic Table of Contents field with dot leaders, hyperlinks, and live `F9` update; never build a manual `[TABLE]` filled with hard-coded page numbers.
+     - Use `[TITLE]` for the centered document cover title (`14pt`, excluded from `[TOC]`) and `[H1]` for centered major Unit headings (`14pt`, Word `Heading 1` indexed by `[TOC]`).
+     - Keep normal body, table, TOC, and footer font sizes strictly between `11pt` and `13pt` (`14pt` allowed only for major headings).
 
 ---
 

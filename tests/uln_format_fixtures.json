@@ -942,6 +942,36 @@
           "[TR_SUB] uses subtle hairline divider between sibling lines"
         ]
       }
+    },
+    {
+      "id": "native_word_toc_and_centered_unit_heading",
+      "category": "headings",
+      "description": "Cover [TITLE], native dynamic Word [TOC: 1-1], centered 14pt Heading 1 unit title, and 11pt minimum dense table.",
+      "uln_lines": [
+        "[TITLE] SAMPLE VOCABULARY BOOK",
+        "[H2] {align:center} MỤC LỤC",
+        "[TOC: 1-1]",
+        "[PAGE_BREAK]",
+        "[H1] UNIT 1: MY NEW SCHOOL",
+        "[TABLE: cols=5, 25, 8, 22, 40]",
+        "[TH] No. | Vocabulary | Type | IPA | Meaning",
+        "[TR] 1 | **backpack** | n | /ˈbæk.pæk/ | ba lô",
+        "[/TABLE]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["TITLE", "H2", "TOC", "PAGE_BREAK", "H1", "TABLE"],
+        "docx_tables": 1,
+        "expected_substrings": [
+          "SAMPLE VOCABULARY BOOK",
+          "UNIT 1: MY NEW SCHOOL",
+          "backpack"
+        ],
+        "checks": [
+          "[TOC: 1-1] inserts a native Word TOC field indexing Heading 1 with right-aligned dot leaders",
+          "[H1] renders centered at 14pt in Heading 1 style",
+          "Table body stays >= 11pt even in compact mode"
+        ]
+      }
     }
   ]
 }

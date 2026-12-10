@@ -264,7 +264,7 @@ class ULNWordRenderer(RendererBlocksMixin):
             for section in doc.Sections:
                 footer = section.Footers(1)  # wdHeaderFooterPrimary = 1
                 fr = footer.Range
-                self.apply_font_family(fr.Font, self.font_name, 10.0)
+                self.apply_font_family(fr.Font, self.font_name, 11.0)
                 fr.Text = ""
 
                 fields.Add(Range=fr, Type=-1, Text="PAGE")  # wdFieldPage = -1
@@ -407,21 +407,55 @@ class ULNWordRenderer(RendererBlocksMixin):
                 self._pending_page_break = False
                 consume_pb = False
 
-            if tag == "H1":
+            if tag == "TITLE":
+                try:
+                    sel.Style = self._styles_cache.get("Normal") or doc.Styles("Normal")
+                except Exception:
+                    pass
+                sel.ParagraphFormat.LeftIndent = 0
+                sel.ParagraphFormat.FirstLineIndent = 0
+                sel.ParagraphFormat.SpaceBefore = 0 if (self.compact and idx_block == 0) else (6 if self.compact else 12)
+                sel.ParagraphFormat.SpaceAfter = 4 if self.compact else 8
+                sel.ParagraphFormat.KeepWithNext = True
+                sel.ParagraphFormat.PageBreakBefore = consume_pb
+                self._pending_page_break = False
+                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 1)
+                title_sz = 14.0 if self.font_size >= 11.0 else min(14.0, self.font_size + 2.0)
+                self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=title_sz, force_color=0)
+                sel.TypeParagraph()
+                sel.ParagraphFormat.KeepWithNext = False
+                sel.ParagraphFormat.PageBreakBefore = False
+                sel.ParagraphFormat.Alignment = 0
+
+            elif tag == "TOC":
+                marker = f"__ULN_TOC_{(block.content or '1-2').replace('-', '_')}__"
+                if not hasattr(self, "_toc_markers"):
+                    self._toc_markers = []
+                self._toc_markers.append((marker, block.content or "1-2"))
+                toc_p_xml = f'<w:p><w:pPr><w:spacing w:before="2" w:after="2"/></w:pPr><w:r><w:t>{marker}</w:t></w:r></w:p>'
+                if not (hasattr(sel, "append_block_xml") and sel.append_block_xml(toc_p_xml)):
+                    sel.ParagraphFormat.PageBreakBefore = consume_pb
+                    sel.TypeText(marker)
+                    sel.TypeParagraph()
+                self._pending_page_break = False
+
+            elif tag == "H1":
                 try:
                     sel.Style = self._styles_cache.get("Heading 1") or doc.Styles("Heading 1")
                 except Exception:
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
-                sel.ParagraphFormat.SpaceBefore = 0 if (self.compact and idx_block == 0) else (8 if self.compact else 14)
-                sel.ParagraphFormat.SpaceAfter = 2 if self.compact else 6
+                sel.ParagraphFormat.SpaceBefore = 0 if (self.compact and (idx_block == 0 or consume_pb)) else (8 if self.compact else 14)
+                sel.ParagraphFormat.SpaceAfter = 4 if self.compact else 6
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = (idx_block > 0) or consume_pb
                 self._pending_page_break = False
                 sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 1)
-                self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=self.font_size + 1.0, force_color=0)
+                h1_sz = 14.0 if self.font_size >= 11.0 else min(14.0, self.font_size + 2.0)
+                self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=h1_sz, force_color=0)
                 sel.TypeParagraph()
+                sel.ParagraphFormat.KeepWithNext = False
                 sel.ParagraphFormat.PageBreakBefore = False
                 sel.ParagraphFormat.Alignment = 0
 
@@ -433,12 +467,16 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
                 sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (6 if self.compact else 12)
-                sel.ParagraphFormat.SpaceAfter = 1.5 if self.compact else 4
+                sel.ParagraphFormat.SpaceAfter = 3 if self.compact else 4
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = consume_pb
                 self._pending_page_break = False
-                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
-                self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, force_color=0)
+                h2_text = "".join(s.text for s in block.spans).strip()
+                is_major_unit = bool(re.match(r'^(?:UNIT|BÀI|CHƯƠNG|CHAPTER|MODULE|THEME|PART|PHẦN)\s+[0-9IVXLCDM]+\b', h2_text, re.IGNORECASE))
+                default_h2_align = 1 if is_major_unit else 0
+                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), default_h2_align)
+                h2_sz = 14.0 if (is_major_unit and self.font_size >= 11.0) else min(13.0, max(11.0, self.font_size + 1.0))
+                self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=h2_sz, force_color=0)
                 sel.TypeParagraph()
                 sel.ParagraphFormat.KeepWithNext = False
                 sel.ParagraphFormat.PageBreakBefore = False
@@ -1205,5 +1243,113 @@ class ULNWordRenderer(RendererBlocksMixin):
             self.apply_page_numbers(doc)
             if not was_xml_batch:
                 self.unify_document_fonts(doc)
+            if getattr(self, "_toc_markers", None):
+                self.populate_native_tocs(doc, word, printable_width_cm)
+                self._toc_markers = []
             self._fast_sel = None
             self._styles_cache = {}
+
+    def populate_native_tocs(self, doc, word, printable_width_cm: float):
+        """Replaces [TOC] marker paragraphs with native Word Table of Contents fields and updates page numbers."""
+        toc_font_sz = min(13.0, max(11.0, self.font_size + 1.0))
+        # Ensure built-in TOC styles use clean monochrome typography and right-aligned dot leaders
+        for lvl in range(1, 4):
+            try:
+                st = doc.Styles(f"TOC {lvl}")
+                st.Font.Name = self.font_name
+                st.Font.Size = toc_font_sz
+                st.Font.Color = 0
+                st.Font.Bold = (lvl == 1)
+                st.Font.Italic = False
+                pf = st.ParagraphFormat
+                pf.LeftIndent = cm_to_pt((lvl - 1) * 0.6)
+                pf.RightIndent = 0
+                pf.SpaceBefore = 3.5 if self.compact else 5.0
+                pf.SpaceAfter = 3.5 if self.compact else 5.0
+                pf.LineSpacingRule = 0
+                pf.Alignment = 0
+                pf.TabStops.ClearAll()
+                pf.TabStops.Add(Position=cm_to_pt(printable_width_cm), Alignment=2, Leader=1)
+            except Exception:
+                pass
+
+        # Ensure Heading styles carry native outline levels for Word TOC indexing (O(1) style calls)
+        for lvl in range(1, 7):
+            try:
+                hst = doc.Styles(f"Heading {lvl}")
+                hst.ParagraphFormat.OutlineLevel = lvl
+                hst.Font.Name = self.font_name
+                hst.Font.Color = 0
+            except Exception:
+                pass
+
+        inserted_tocs = []
+        for marker, spec in list(self._toc_markers):
+            try:
+                parts = spec.split("-")
+                u_lvl = int(parts[0])
+                l_lvl = int(parts[1]) if len(parts) > 1 else u_lvl
+            except Exception:
+                u_lvl, l_lvl = 1, 2
+            rng = doc.Content.Duplicate
+            find = rng.Find
+            find.ClearFormatting()
+            find.Text = marker
+            find.Forward = True
+            find.Wrap = 0
+            if find.Execute():
+                toc_rng = rng.Duplicate
+                toc_rng.Text = ""
+                toc = doc.TablesOfContents.Add(
+                    Range=toc_rng,
+                    UseHeadingStyles=True,
+                    UpperHeadingLevel=u_lvl,
+                    LowerHeadingLevel=l_lvl,
+                    UseFields=False,
+                    TableID="",
+                    RightAlignPageNumbers=True,
+                    IncludePageNumbers=True,
+                    AddedStyles="",
+                    UseHyperlinks=True,
+                    HidePageNumbersInWeb=True,
+                    UseOutlineLevels=True,
+                )
+                toc.TabLeader = 1  # wdTabLeaderDots
+                inserted_tocs.append(toc)
+
+        if inserted_tocs:
+            try:
+                word.Options.Pagination = True
+            except Exception:
+                pass
+            try:
+                doc.Repaginate()
+            except Exception:
+                pass
+            for toc in inserted_tocs:
+                try:
+                    toc.Update()
+                except Exception:
+                    pass
+            try:
+                doc.Repaginate()
+            except Exception:
+                pass
+            for toc in inserted_tocs:
+                try:
+                    toc.Update()
+                    tr = toc.Range
+                    tr.Font.Name = self.font_name
+                    tr.Font.Size = toc_font_sz
+                    tr.Font.Color = 0
+                    tr.Font.Underline = 0
+                    tr.Font.Bold = False
+                    for tp in tr.Paragraphs:
+                        tpf = tp.Format
+                        tpf.TabStops.ClearAll()
+                        tpf.TabStops.Add(Position=cm_to_pt(printable_width_cm), Alignment=2, Leader=1)
+                        tpf.SpaceBefore = 4.0 if self.compact else 5.0
+                        tpf.SpaceAfter = 4.0 if self.compact else 5.0
+                        tpf.Alignment = 0
+                except Exception as e:
+                    print(f"[ULNRenderer] Warning styling native TOC: {e}")

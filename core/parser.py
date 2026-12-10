@@ -484,7 +484,16 @@ class ULNParser:
             if not trimmed:
                 continue
 
-            tag_match = re.match(r'^\[(H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS|PAGE_BREAK|PAGEBREAK|PB)\]\s*(.*)$', trimmed, re.IGNORECASE)
+            toc_match = re.match(r'^\[TOC(?:\s*:\s*(\d)\s*[-–,]\s*(\d)|\s*:\s*(\d))?\]\s*$', trimmed, re.IGNORECASE)
+            if toc_match:
+                u_lvl = int(toc_match.group(1) or toc_match.group(3) or 1)
+                l_lvl = int(toc_match.group(2) or toc_match.group(3) or max(u_lvl, 2))
+                u_lvl = max(1, min(6, u_lvl))
+                l_lvl = max(u_lvl, min(6, l_lvl))
+                blocks.append(ULNBlock(tag="TOC", content=f"{u_lvl}-{l_lvl}"))
+                continue
+
+            tag_match = re.match(r'^\[(TITLE|H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS|PAGE_BREAK|PAGEBREAK|PB)\]\s*(.*)$', trimmed, re.IGNORECASE)
 
             if tag_match:
                 tag = tag_match.group(1).upper()
