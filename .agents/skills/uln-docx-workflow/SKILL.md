@@ -24,7 +24,7 @@ py tools/uln_cli.py "<input.uln>" "<output.docx>" --compact --verify --preview-d
 ```
 
 Useful flags in [uln_cli.py](../../../tools/uln_cli.py):
-- `--compact`: tighter handout spacing, compact shading boxes, auto-sized dense text tables, default `11.0pt` and margins `1.0 / 1.0 / 1.4 / 1.3 cm`.
+- `--compact`: tighter handout spacing, compact shading boxes, auto-sized dense text tables, default `11.0pt` and margins `1.0 / 1.0 / 1.5 / 1.0 cm` (standard mode uses Nghị định 30/2020/NĐ-CP: `2.0 / 2.0 / 3.0 / 1.5 cm`).
 - `--size <pt>` and `--margin-top/--margin-bottom/--margin-left/--margin-right <cm>`: override defaults without editing code.
 - `--verify`: runs `audit_docx()` (ZIP CRC, ULN tag leaks, inline `{...}` leaks, stray `*`, bullet dots, em/en dashes, pipes, LaTeX, backticks, emojis, `<blank>` tags) and exits non-zero if any issue is found.
 - `--pdf` / `--preview-dir <dir>`: exports PDF safely (auto-staging when targeting `Downloads`) and renders PNG pages via PyMuPDF.

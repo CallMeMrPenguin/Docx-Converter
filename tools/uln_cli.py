@@ -49,10 +49,10 @@ def main():
     args = parser.parse_args()
 
     default_size = 11.0 if args.compact else 12.0
-    default_mt = 1.0 if args.compact else 1.5
-    default_mb = 1.0 if args.compact else 1.5
-    default_ml = 1.4 if args.compact else 1.8
-    default_mr = 1.3 if args.compact else 1.5
+    default_mt = 1.0 if args.compact else 2.0
+    default_mb = 1.0 if args.compact else 2.0
+    default_ml = 1.5 if args.compact else 3.0
+    default_mr = 1.0 if args.compact else 1.5
 
     settings = {
         "font_name": args.font,

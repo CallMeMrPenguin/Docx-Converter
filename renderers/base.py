@@ -80,7 +80,7 @@ class ULNWordRenderer(RendererBlocksMixin):
         self.margin_bottom = float(self.settings.get("margin_bottom", 2.0))
         self.margin_left = float(self.settings.get("margin_left", 3.0))
         self.margin_right = float(self.settings.get("margin_right", 1.5))
-        self.line_spacing = float(self.settings.get("line_spacing", 1.15))
+        self.line_spacing = float(self.settings.get("line_spacing", 1.0))
         self.enable_page_numbers = self.settings.get("enable_page_numbers", True)
         self.compact = bool(self.settings.get("compact", False))
         self.orientation = str(self.settings.get("orientation", "portrait")).strip().lower()
@@ -186,8 +186,8 @@ class ULNWordRenderer(RendererBlocksMixin):
         ps.LeftMargin = cm_to_pt(self.margin_left)
         ps.RightMargin = cm_to_pt(self.margin_right)
         try:
-            ps.HeaderDistance = cm_to_pt(min(1.25, max(0.45, self.margin_top * 0.50)))
-            ps.FooterDistance = cm_to_pt(min(1.25, max(0.50, self.margin_bottom * 0.52)))
+            ps.HeaderDistance = cm_to_pt(1.0 if self.margin_top >= 2.0 else 0.5)
+            ps.FooterDistance = cm_to_pt(1.0 if self.margin_bottom >= 2.0 else 0.5)
         except Exception:
             pass
 
@@ -202,6 +202,10 @@ class ULNWordRenderer(RendererBlocksMixin):
                 nf.Size = self.font_size
             else:
                 self.apply_font_family(normal_style.Font, self.font_name, self.font_size)
+            npf = normal_style.ParagraphFormat
+            npf.SpaceBefore = 0
+            npf.SpaceAfter = 0
+            npf.LineSpacingRule = 0  # wdLineSpaceSingle (1.0)
         except Exception:
             pass
 
@@ -415,7 +419,8 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
                 sel.ParagraphFormat.SpaceBefore = 0 if (self.compact and idx_block == 0) else (6 if self.compact else 12)
-                sel.ParagraphFormat.SpaceAfter = 4 if self.compact else 8
+                sel.ParagraphFormat.SpaceAfter = 6 if self.compact else 8
+                sel.ParagraphFormat.LineSpacingRule = 0
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = consume_pb
                 self._pending_page_break = False
@@ -432,7 +437,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 if not hasattr(self, "_toc_markers"):
                     self._toc_markers = []
                 self._toc_markers.append((marker, block.content or "1-2"))
-                toc_p_xml = f'<w:p><w:pPr><w:spacing w:before="2" w:after="2"/></w:pPr><w:r><w:t>{marker}</w:t></w:r></w:p>'
+                toc_p_xml = f'<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:t>{marker}</w:t></w:r></w:p>'
                 if not (hasattr(sel, "append_block_xml") and sel.append_block_xml(toc_p_xml)):
                     sel.ParagraphFormat.PageBreakBefore = consume_pb
                     sel.TypeText(marker)
@@ -446,8 +451,9 @@ class ULNWordRenderer(RendererBlocksMixin):
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
-                sel.ParagraphFormat.SpaceBefore = 0 if (self.compact and (idx_block == 0 or consume_pb)) else (8 if self.compact else 14)
+                sel.ParagraphFormat.SpaceBefore = 0 if (self.compact and (idx_block == 0 or consume_pb)) else (6 if self.compact else 12)
                 sel.ParagraphFormat.SpaceAfter = 4 if self.compact else 6
+                sel.ParagraphFormat.LineSpacingRule = 0
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = (idx_block > 0) or consume_pb
                 self._pending_page_break = False
@@ -468,6 +474,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.FirstLineIndent = 0
                 sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (6 if self.compact else 12)
                 sel.ParagraphFormat.SpaceAfter = 3 if self.compact else 4
+                sel.ParagraphFormat.LineSpacingRule = 0
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = consume_pb
                 self._pending_page_break = False
@@ -489,8 +496,9 @@ class ULNWordRenderer(RendererBlocksMixin):
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
-                sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (4.5 if self.compact else 10)
-                sel.ParagraphFormat.SpaceAfter = 1.5 if self.compact else 4
+                sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (4 if self.compact else 10)
+                sel.ParagraphFormat.SpaceAfter = 2 if self.compact else 4
+                sel.ParagraphFormat.LineSpacingRule = 0
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = consume_pb
                 self._pending_page_break = False
@@ -607,17 +615,16 @@ class ULNWordRenderer(RendererBlocksMixin):
                     sel.ParagraphFormat.KeepWithNext = True
                 elif has_next_bullet or has_next_table:
                     is_bold_num_lead = bool(re.match(r'^\s*\*\*\d+\.\s+', block.content or ""))
-                    sel.ParagraphFormat.SpaceBefore = (1.8 if is_bold_num_lead else 0.8) if self.compact else (4 if is_bold_num_lead else 2)
-                    sel.ParagraphFormat.SpaceAfter = 0.6 if self.compact else 2
+                    sel.ParagraphFormat.SpaceBefore = (2 if is_bold_num_lead else 1) if self.compact else (4 if is_bold_num_lead else 2)
+                    sel.ParagraphFormat.SpaceAfter = 1 if self.compact else 2
                     sel.ParagraphFormat.KeepWithNext = True
                 else:
-                    sel.ParagraphFormat.SpaceBefore = 1.5 if self.compact else 6
-                    sel.ParagraphFormat.SpaceAfter = 1.5 if self.compact else 4
+                    sel.ParagraphFormat.SpaceBefore = 4 if self.compact else 6
+                    sel.ParagraphFormat.SpaceAfter = 2 if self.compact else 4
                     sel.ParagraphFormat.KeepWithNext = False
                 if self.compact and not getattr(self, "is_inside_num_container", False):
                     try:
-                        sel.ParagraphFormat.LineSpacingRule = 5  # wdLineSpaceMultiple
-                        sel.ParagraphFormat.LineSpacing = 12.0 * 0.96
+                        sel.ParagraphFormat.LineSpacingRule = 0  # wdLineSpaceSingle (1.0)
                     except Exception:
                         pass
                 p0_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
@@ -931,15 +938,14 @@ class ULNWordRenderer(RendererBlocksMixin):
                     if self.last_rendered_tag == "BOX":
                         sel.ParagraphFormat.SpaceBefore = 4 if self.compact else 8
                     elif is_dash_bullet:
-                        sel.ParagraphFormat.SpaceBefore = 0.8 if self.compact else 1.5
+                        sel.ParagraphFormat.SpaceBefore = 1.0 if self.compact else 1.5
                     else:
-                        sel.ParagraphFormat.SpaceBefore = 0.2 if self.compact else 0.5
-                    sel.ParagraphFormat.SpaceAfter = 0.4 if self.compact else 1.0
+                        sel.ParagraphFormat.SpaceBefore = 0.5
+                    sel.ParagraphFormat.SpaceAfter = 0.5 if self.compact else 1.0
                     sel.ParagraphFormat.KeepWithNext = has_next_plus
                     if self.compact:
                         try:
-                            sel.ParagraphFormat.LineSpacingRule = 5
-                            sel.ParagraphFormat.LineSpacing = 12.0 * (0.95 if is_plus_bullet else 0.96)
+                            sel.ParagraphFormat.LineSpacingRule = 0  # wdLineSpaceSingle (1.0)
                         except Exception:
                             pass
                 else:
@@ -1093,11 +1099,11 @@ class ULNWordRenderer(RendererBlocksMixin):
                             sel.ParagraphFormat.TabStops.ClearAll()
                         else:
                             if is_plus_bullet and p1_align not in (1, 2):
-                                sel.ParagraphFormat.LeftIndent = cm_to_pt(1.40)
-                                sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.40)
+                                sel.ParagraphFormat.LeftIndent = cm_to_pt(1.5)
+                                sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.5)
                             elif is_dash_bullet and p1_align not in (1, 2):
-                                sel.ParagraphFormat.LeftIndent = cm_to_pt(0.80)
-                                sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.30)
+                                sel.ParagraphFormat.LeftIndent = cm_to_pt(1.0)
+                                sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.5)
                             else:
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
                                 sel.ParagraphFormat.FirstLineIndent = 0
@@ -1195,7 +1201,7 @@ class ULNWordRenderer(RendererBlocksMixin):
 
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.RightIndent = 0
-                sel.ParagraphFormat.FirstLineIndent = 0 if (is_p0_title or resolved_q_align in (1, 2)) else cm_to_pt(0.75)
+                sel.ParagraphFormat.FirstLineIndent = 0 if (is_p0_title or resolved_q_align in (1, 2)) else cm_to_pt(1.0)
                 sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else space_before_quote
                 sel.ParagraphFormat.SpaceAfter = 3 if is_p0_title else 4
                 sel.ParagraphFormat.PageBreakBefore = consume_pb
@@ -1262,10 +1268,10 @@ class ULNWordRenderer(RendererBlocksMixin):
                 st.Font.Bold = (lvl == 1)
                 st.Font.Italic = False
                 pf = st.ParagraphFormat
-                pf.LeftIndent = cm_to_pt((lvl - 1) * 0.6)
+                pf.LeftIndent = cm_to_pt((lvl - 1) * 0.5)
                 pf.RightIndent = 0
-                pf.SpaceBefore = 3.5 if self.compact else 5.0
-                pf.SpaceAfter = 3.5 if self.compact else 5.0
+                pf.SpaceBefore = 4.0 if self.compact else 6.0
+                pf.SpaceAfter = 4.0 if self.compact else 6.0
                 pf.LineSpacingRule = 0
                 pf.Alignment = 0
                 pf.TabStops.ClearAll()
@@ -1348,8 +1354,9 @@ class ULNWordRenderer(RendererBlocksMixin):
                         tpf = tp.Format
                         tpf.TabStops.ClearAll()
                         tpf.TabStops.Add(Position=cm_to_pt(printable_width_cm), Alignment=2, Leader=1)
-                        tpf.SpaceBefore = 4.0 if self.compact else 5.0
-                        tpf.SpaceAfter = 4.0 if self.compact else 5.0
+                        tpf.SpaceBefore = 4.0 if self.compact else 6.0
+                        tpf.SpaceAfter = 4.0 if self.compact else 6.0
+                        tpf.LineSpacingRule = 0
                         tpf.Alignment = 0
                 except Exception as e:
                     print(f"[ULNRenderer] Warning styling native TOC: {e}")

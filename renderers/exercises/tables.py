@@ -331,15 +331,15 @@ class TableRendererMixin:
                 is_dense_text = is_compact and total_chars >= 160
                 tbl_font_pt = max(11.0, font_size - 1.0) if (is_dense_text and font_size > 11.0) else font_size
                 bw_print = bool(getattr(self, "table_bw_style", False))
-                hdr_font_pt = min(13.0, tbl_font_pt + 0.5) if bw_print else tbl_font_pt
+                hdr_font_pt = min(13.0, tbl_font_pt + 1.0) if bw_print else tbl_font_pt
                 tbl_xml = build_bordered_table_xml(
                     tdata, col_widths_pt, col_alignments, font_name, tbl_font_pt,
                     instruction_color_bgr=ins_col, question_color_bgr=q_col,
-                    pad_v_cm=0.05 if (is_compact and bw_print) else (0.07 if is_compact else 0.14),
-                    pad_h_cm=0.14 if is_compact else 0.20,
-                    row_height_cm=0.0 if is_dense_text else 0.68,
+                    pad_v_cm=0.05 if (is_compact and bw_print) else (0.10 if is_compact else 0.15),
+                    pad_h_cm=0.15 if is_compact else 0.20,
+                    row_height_cm=0.0 if is_dense_text else 0.50,
                     header_fill=hdr_fill,
-                    line_twips=220 if is_dense_text else None,
+                    line_twips=240 if is_dense_text else None,
                     bw_print=bw_print,
                     header_font_size_pt=hdr_font_pt,
                 )
