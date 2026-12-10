@@ -198,6 +198,7 @@ def build_bordered_table_xml(
     row_height_cm: float = 0.68,
     header_fill: Optional[str] = "ECEFF4",
     line_twips: Optional[int] = None,
+    bw_print: bool = False,
 ) -> str:
     """Builds exact WordprocessingML matching TableRendererMixin.render_table down to single twips."""
     num_cols = len(col_widths_pt)
@@ -208,6 +209,13 @@ def build_bordered_table_xml(
     rh = pt_to_dxa(cm_to_pt(row_height_cm)) if row_height_cm and row_height_cm > 0 else 0
     hdr_hex = "" if tdata.borderless else _clean_fill_hex(header_fill)
     line_attr = f' w:line="{line_twips}" w:lineRule="auto"' if line_twips else ''
+    has_subrows = any(getattr(r, "is_subrow", False) for r in tdata.rows)
+    total_rows = len(tdata.rows)
+
+    outer_sz = 8 if (bw_print or has_subrows) else border_sz
+    inner_sz = 4 if bw_print else border_sz
+    border_col = "1F1F1F" if bw_print else "000000"
+    inner_col = "4A4A4A" if bw_print else "000000"
 
     if tdata.borderless:
         borders_xml = (
@@ -219,14 +227,30 @@ def build_bordered_table_xml(
     else:
         borders_xml = (
             '<w:tblBorders>'
-            f'<w:top w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
-            f'<w:left w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
-            f'<w:bottom w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
-            f'<w:right w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
-            f'<w:insideH w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
-            f'<w:insideV w:val="single" w:sz="{border_sz}" w:space="0" w:color="000000"/>'
+            f'<w:top w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
+            f'<w:left w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
+            f'<w:bottom w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
+            f'<w:right w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
+            f'<w:insideH w:val="single" w:sz="{inner_sz}" w:space="0" w:color="{inner_col}"/>'
+            f'<w:insideV w:val="single" w:sz="{inner_sz}" w:space="0" w:color="{inner_col}"/>'
             '</w:tblBorders>'
         )
+
+    # Precompute vertical group span sizes for keepNext on small grouped entries (<= 6 rows)
+    group_sizes = [1] * total_rows
+    if has_subrows:
+        i = 0
+        while i < total_rows:
+            if not getattr(tdata.rows[i], "is_header", False) and not getattr(tdata.rows[i], "is_subrow", False):
+                j = i + 1
+                while j < total_rows and getattr(tdata.rows[j], "is_subrow", False):
+                    j += 1
+                sz = j - i
+                for k in range(i, j):
+                    group_sizes[k] = sz
+                i = j
+            else:
+                i += 1
 
     grid_xml = "".join(f'<w:gridCol w:w="{w}"/>' for w in col_dxa)
     jc_str_map = {0: "left", 1: "center", 2: "right"}
@@ -234,14 +258,40 @@ def build_bordered_table_xml(
     rows_xml: List[str] = []
 
     for r_idx, row_obj in enumerate(tdata.rows):
+        is_sub = bool(getattr(row_obj, "is_subrow", False)) and r_idx > 0
+        next_is_sub = (r_idx + 1 < total_rows) and bool(getattr(tdata.rows[r_idx + 1], "is_subrow", False))
         tr_hdr = '<w:tblHeader/>' if (r_idx == 0 and row_obj.is_header) else ''
         tr_h_xml = f'<w:trHeight w:val="{rh}" w:hRule="atLeast"/>' if rh > 0 else ''
         tr_pr = f'<w:trPr><w:cantSplit/>{tr_h_xml}{tr_hdr}</w:trPr>'
+        keep_next_xml = '<w:keepNext/>' if (next_is_sub and not row_obj.is_header and group_sizes[r_idx] <= 6) else ''
         tcs: List[str] = []
         for c_idx in range(num_cols):
             w_dxa = col_dxa[c_idx]
             is_hdr_cell = False
-            if c_idx < len(row_obj.cells):
+            vmerge_xml = ''
+            tc_borders_xml = ''
+            if not tdata.borderless:
+                if row_obj.is_header and (bw_print or has_subrows):
+                    tc_borders_xml = f'<w:tcBorders><w:bottom w:val="single" w:sz="10" w:space="0" w:color="{border_col}"/></w:tcBorders>'
+                elif has_subrows and not row_obj.is_header:
+                    if c_idx == 0:
+                        if is_sub:
+                            vmerge_xml = '<w:vMerge/>'
+                        elif next_is_sub:
+                            vmerge_xml = '<w:vMerge w:val="restart"/>'
+                    else:
+                        b_parts = []
+                        if is_sub:
+                            b_parts.append('<w:top w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
+                        if next_is_sub:
+                            b_parts.append('<w:bottom w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
+                        if b_parts:
+                            tc_borders_xml = f'<w:tcBorders>{"".join(b_parts)}</w:tcBorders>'
+
+            if c_idx == 0 and is_sub and has_subrows:
+                jc_val = jc_str_map.get(col_alignments[c_idx], "center")
+                runs_xml = ""
+            elif c_idx < len(row_obj.cells):
                 cell_obj = row_obj.cells[c_idx]
                 is_hdr_cell = bool(cell_obj.is_header)
                 if cell_obj.align in align_str_map:
@@ -269,9 +319,9 @@ def build_bordered_table_xml(
                 runs_xml = ""
             jc_xml = f'<w:jc w:val="{jc_val}"/>' if jc_val != "left" else ''
             shd_xml = f'<w:shd w:val="clear" w:color="auto" w:fill="{hdr_hex}"/>' if (hdr_hex and (is_hdr_cell or row_obj.is_header)) else ''
-            p_xml = f'<w:p><w:pPr><w:spacing w:before="0" w:after="0"{line_attr}/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
+            p_xml = f'<w:p><w:pPr>{keep_next_xml}<w:spacing w:before="0" w:after="0"{line_attr}/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
             tcs.append(
-                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{shd_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{vmerge_xml}{tc_borders_xml}{shd_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
             )
         rows_xml.append(f'<w:tr>{tr_pr}{"".join(tcs)}</w:tr>')
 

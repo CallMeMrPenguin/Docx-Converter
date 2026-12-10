@@ -34,6 +34,8 @@ def main():
     parser.add_argument("--preview-dir", default=None, help="Render PDF pages to PNG previews in this folder (requires PyMuPDF)")
     parser.add_argument("--verify", action="store_true", help="Run OOXML audit (tags, *, bullet dots, dashes, pipes, LaTeX, emojis)")
     parser.add_argument("--compact", action="store_true", help="Use compact handout spacing, dense tables, and tighter default margins")
+    parser.add_argument("--landscape", action="store_true", help="Use landscape A4 page orientation (29.7 x 21.0 cm)")
+    parser.add_argument("--bw", action="store_true", help="Use clean monochrome black-and-white print table styling (#E6E6E6 headers)")
     parser.add_argument("--no-shading", action="store_true", help="Disable light neutral fill on table headers and callout boxes")
     parser.add_argument("--no-page-numbers", action="store_true", help="Disable footer page numbers")
     parser.add_argument("--visible", action="store_true", help="Show MS Word while compiling")
@@ -60,9 +62,11 @@ def main():
         "margin_left": args.margin_left if args.margin_left is not None else default_ml,
         "margin_right": args.margin_right if args.margin_right is not None else default_mr,
         "compact": args.compact,
+        "orientation": "landscape" if args.landscape else "portrait",
+        "bw_style": args.bw,
         "enable_page_numbers": not args.no_page_numbers,
-        "table_header_shading": "" if args.no_shading else "ECEFF4",
-        "box_shading": "" if args.no_shading else "F7F8FA",
+        "table_header_shading": "" if args.no_shading else ("E6E6E6" if args.bw else "ECEFF4"),
+        "box_shading": "" if args.no_shading else ("F4F4F4" if args.bw else "F7F8FA"),
         "listen_esc": False,
     }
 

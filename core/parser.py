@@ -218,24 +218,29 @@ class ULNParser:
         in_table = False
         table_lines: List[str] = []
         table_borderless = False
+        table_col_ratios: Optional[List[float]] = None
 
         in_pic_grid = False
         pic_grid_lines: List[str] = []
 
-        def flush_table(tbl_lines: List[str], borderless: bool):
+        def flush_table(tbl_lines: List[str], borderless: bool, col_ratios: Optional[List[float]] = None):
             rows: List[ULNTableRow] = []
             for tline in tbl_lines:
                 tline_trim = tline.strip()
                 if not tline_trim:
                     continue
                 is_hdr = False
+                is_sub = False
                 row_content = tline_trim
                 if tline_trim.upper().startswith("[TH]"):
                     is_hdr = True
                     row_content = tline_trim[4:].strip()
+                elif tline_trim.upper().startswith("[TR_SUB]"):
+                    is_sub = True
+                    row_content = tline_trim[8:].strip()
                 elif tline_trim.upper().startswith("[TR]") or tline_trim.upper().startswith("[TD]"):
                     row_content = tline_trim[4:].strip()
-                row_content = re.sub(r'\[\/(?:TH|TR|TD)\]\s*$', '', row_content, flags=re.IGNORECASE).strip()
+                row_content = re.sub(r'\[\/(?:TH|TR_SUB|TR|TD)\]\s*$', '', row_content, flags=re.IGNORECASE).strip()
                 cell_texts = split_bracket_safe_columns(row_content, preserve_empty=True)
                 cells: List[ULNTableCell] = []
                 for ctxt in cell_texts:
@@ -259,8 +264,8 @@ class ULNParser:
 
                     c_spans = parse_inline_spans(c_clean, default_bold=is_hdr)
                     cells.append(ULNTableCell(content=c_clean, is_header=is_hdr, spans=c_spans, align=cell_align))
-                rows.append(ULNTableRow(cells=cells, is_header=is_hdr))
-            tbl_data = ULNTableData(rows=rows, borderless=borderless)
+                rows.append(ULNTableRow(cells=cells, is_header=is_hdr, is_subrow=is_sub))
+            tbl_data = ULNTableData(rows=rows, borderless=borderless, col_ratios=col_ratios)
             blocks.append(ULNBlock(tag="TABLE", table_data=tbl_data))
 
         def flush_pic_grid(grid_lines: List[str]):
@@ -333,13 +338,23 @@ class ULNParser:
                 in_table = True
                 table_lines = []
                 table_borderless = "borderless" in trimmed.lower()
+                table_col_ratios = None
+                m_cols = re.search(r'cols\s*=\s*([0-9]+(?:\.[0-9]+)?(?:\s*,\s*[0-9]+(?:\.[0-9]+)?)+)', trimmed, flags=re.IGNORECASE)
+                if m_cols:
+                    try:
+                        parsed_ratios = [float(x.strip()) for x in m_cols.group(1).split(",")]
+                        if all(v > 0 for v in parsed_ratios):
+                            table_col_ratios = parsed_ratios
+                    except ValueError:
+                        table_col_ratios = None
                 continue
 
             if in_table:
                 if trimmed.upper() == "[/TABLE]":
                     in_table = False
-                    flush_table(table_lines, table_borderless)
+                    flush_table(table_lines, table_borderless, table_col_ratios)
                     table_lines = []
+                    table_col_ratios = None
                 else:
                     table_lines.append(line)
                 continue

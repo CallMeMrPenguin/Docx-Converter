@@ -418,6 +418,9 @@ K. GRAMMAR HANDOUTS, BULLET LISTS & CLEAN TEXT STANDARDS:
      - NO unrequested textbook, grade, unit, or page citation notes (such as `(SGK U6)`, `(SBT tr. 44)`, `(Global Success 7)`, `(Unit 6)` inside bullets or example headers) unless printed in the source or explicitly requested by the user.
    - INLINE BOLD/ITALIC PAIRING:
      - Avoid nesting `**...**` inside `*...*` on the same span; close `*` around bold/underlined words (`*There is a book* [on]{b,u} *the desk.*`) so zero stray `*` characters ever appear.
+   - FIXED COLUMN RATIOS & GROUPED TABLE SUB-ROWS:
+     - For dense multi-section reference/vocabulary tables, lock proportional widths across tables using `[TABLE: cols=4.5, 22.5, 7.5, 22.5, 43.0]`.
+     - Use `[TR_SUB]` directly beneath a `[TR]` row for horizontally aligned continuation rows (such as word families or `(UK)`/`(US)` pairs); column 1 merges vertically automatically with a subtle hairline divider between grouped siblings.
 
 ---
 

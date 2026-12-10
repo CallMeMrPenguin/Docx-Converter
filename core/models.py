@@ -30,11 +30,13 @@ class ULNTableCell:
 class ULNTableRow:
     cells: List[ULNTableCell] = field(default_factory=list)
     is_header: bool = False
+    is_subrow: bool = False
 
 @dataclass
 class ULNTableData:
     rows: List[ULNTableRow] = field(default_factory=list)
     borderless: bool = False
+    col_ratios: Optional[List[float]] = None
 
 @dataclass
 class ULNBlock:

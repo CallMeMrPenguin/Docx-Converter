@@ -15,22 +15,25 @@ class TableRendererMixin:
     """Renders bordered data grid tables ([TABLE]) and floating side-diagram MCQs."""
 
     _CENTER_HEADER_KEYWORDS = {
-        "stt", "no", "no.", "#", "từ loại", "loại từ", "pos", "part of speech",
+        "stt", "no", "no.", "#", "type", "từ loại", "loại từ", "pos", "part of speech",
         "word form", "điểm", "score", "đáp án", "key", "answer", "kết quả",
-        "thứ tự", "số thứ tự",
+        "thứ tự", "số thứ tự", "page", "trang",
     }
 
     def compute_optimal_table_col_widths(self, doc, tdata, printable_width_cm: float) -> List[float]:
         """
         Computes GDI content-aware column widths (in pt).
-        Compact tables use snug content-fitted widths centered on the page;
-        multi-column vocabulary/grammar tables lock narrow columns tightly and
-        distribute remaining width proportionally across text-heavy columns.
+        Honors explicit col_ratios when specified via [TABLE: cols=...].
         """
         num_cols = max(len(r.cells) for r in tdata.rows)
         printable_width_pt = cm_to_pt(printable_width_cm)
         if num_cols <= 1:
             return [printable_width_pt]
+        explicit_ratios = getattr(tdata, "col_ratios", None)
+        if explicit_ratios and len(explicit_ratios) == num_cols:
+            ratio_sum = sum(explicit_ratios)
+            if ratio_sum > 0:
+                return [printable_width_pt * (r / ratio_sum) for r in explicit_ratios]
 
         font_name = getattr(self, "font_name", "Times New Roman")
         font_size = getattr(self, "font_size", 12.0)
@@ -327,14 +330,16 @@ class TableRendererMixin:
                 total_chars = sum(len(c.content.strip()) for r in tdata.rows for c in r.cells)
                 is_dense_text = is_compact and total_chars >= 160
                 tbl_font_pt = max(9.5, font_size - 1.0) if is_dense_text else font_size
+                bw_print = bool(getattr(self, "table_bw_style", False))
                 tbl_xml = build_bordered_table_xml(
                     tdata, col_widths_pt, col_alignments, font_name, tbl_font_pt,
                     instruction_color_bgr=ins_col, question_color_bgr=q_col,
-                    pad_v_cm=0.07 if is_compact else 0.14,
-                    pad_h_cm=0.15 if is_compact else 0.20,
+                    pad_v_cm=0.06 if (is_compact and bw_print) else (0.07 if is_compact else 0.14),
+                    pad_h_cm=0.14 if is_compact else 0.20,
                     row_height_cm=0.0 if is_dense_text else 0.68,
                     header_fill=hdr_fill,
                     line_twips=218 if is_dense_text else None,
+                    bw_print=bw_print,
                 )
                 queued = hasattr(sel, "append_block_xml") and sel.append_block_xml(tbl_xml)
                 if not queued:
@@ -497,6 +502,22 @@ class TableRendererMixin:
                     cell_sel = sel
                     self.write_inline_spans(cell_sel, cell_obj.spans, default_bold=cell_obj.is_header)
                     flush_sel(cell_sel)
+
+        # Merge column 1 vertically for consecutive [TR_SUB] continuation rows (bottom-up)
+        r_ptr = num_rows
+        while r_ptr >= 2:
+            if getattr(tdata.rows[r_ptr - 1], "is_subrow", False):
+                r_end = r_ptr
+                r_start = r_ptr - 1
+                while r_start >= 2 and getattr(tdata.rows[r_start - 1], "is_subrow", False):
+                    r_start -= 1
+                try:
+                    tbl.Cell(r_start, 1).Merge(tbl.Cell(r_end, 1))
+                except Exception:
+                    pass
+                r_ptr = r_start - 1
+            else:
+                r_ptr -= 1
 
         try:
             flush_sel(sel)

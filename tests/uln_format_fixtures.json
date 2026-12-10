@@ -914,6 +914,34 @@
           "TABLE header row renders #ECEFF4 fill"
         ]
       }
+    },
+    {
+      "id": "grouped_vocab_table_col_ratios_and_subrows",
+      "category": "tables",
+      "description": "Bordered table with explicit col_ratios and [TR_SUB] vertical row grouping for word families and UK/US spelling pairs.",
+      "uln_lines": [
+        "[TABLE: cols=5, 25, 8, 22, 40]",
+        "[TH] No. | Vocabulary | Type | IPA | Meaning",
+        "[TR] 1 | **local speciality (UK)** | n phr | /ˈləʊkl ˌspeʃiˈæləti/ | đặc sản địa phương",
+        "[TR_SUB] | **local specialty (US)** | n phr | /ˈləʊ.kəl ˌspeʃ.iˈæl.ti/ | đặc sản địa phương",
+        "[TR] 2 | **ride** | v/n | /raɪd/ | đi xe, cưỡi; chuyến đi",
+        "[TR_SUB] | *rider* | n | /ˈraɪ.dər/ | người cưỡi ngựa, người lái xe",
+        "[/TABLE]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["TABLE"],
+        "docx_tables": 1,
+        "expected_substrings": [
+          "local speciality (UK)",
+          "local specialty (US)",
+          "rider"
+        ],
+        "checks": [
+          "Explicit col_ratios lock proportional widths on tblGrid/tcW",
+          "[TR_SUB] vertically merges column 1 via w:vMerge restart/continue",
+          "[TR_SUB] uses subtle hairline divider between sibling lines"
+        ]
+      }
     }
   ]
 }

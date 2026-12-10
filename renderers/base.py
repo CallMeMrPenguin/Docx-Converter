@@ -83,8 +83,10 @@ class ULNWordRenderer(RendererBlocksMixin):
         self.line_spacing = float(self.settings.get("line_spacing", 1.15))
         self.enable_page_numbers = self.settings.get("enable_page_numbers", True)
         self.compact = bool(self.settings.get("compact", False))
+        self.orientation = str(self.settings.get("orientation", "portrait")).strip().lower()
         self.table_header_shading = self.settings.get("table_header_shading", "ECEFF4")
         self.box_shading = self.settings.get("box_shading", "F7F8FA")
+        self.table_bw_style = bool(self.settings.get("bw_style", False))
         self._pending_page_break = False
 
         # Question & Option Styling Settings
@@ -172,8 +174,13 @@ class ULNWordRenderer(RendererBlocksMixin):
         """Applies page setup margins and configures consistent document-level typography styles."""
         self.check_cancellation()
         ps = doc.PageSetup
-        ps.PageWidth = cm_to_pt(21.0)
-        ps.PageHeight = cm_to_pt(29.7)
+        is_landscape = (getattr(self, "orientation", "portrait") == "landscape")
+        try:
+            ps.Orientation = 1 if is_landscape else 0
+        except Exception:
+            pass
+        ps.PageWidth = cm_to_pt(29.7 if is_landscape else 21.0)
+        ps.PageHeight = cm_to_pt(21.0 if is_landscape else 29.7)
         ps.TopMargin = cm_to_pt(self.margin_top)
         ps.BottomMargin = cm_to_pt(self.margin_bottom)
         ps.LeftMargin = cm_to_pt(self.margin_left)
@@ -365,7 +372,8 @@ class ULNWordRenderer(RendererBlocksMixin):
             self._fast_sel = sel
         word_is_visible = getattr(self, "_word_is_visible", False)
 
-        printable_width_cm = 21.0 - self.margin_left - self.margin_right
+        page_width_cm = 29.7 if getattr(self, "orientation", "portrait") == "landscape" else 21.0
+        printable_width_cm = page_width_cm - self.margin_left - self.margin_right
         total_blocks = len(blocks)
 
         idx_block = 0
