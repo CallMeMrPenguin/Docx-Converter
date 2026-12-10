@@ -1,0 +1,47 @@
+---
+name: uln-docx-workflow
+description: >-
+  Use this skill when converting Markdown, grammar notes, handouts, or raw ULN
+  text into formatted Microsoft Word (.docx) files, exporting PDF/PNG previews,
+  running OOXML audits, or modifying ULN compiler formatting rules and fixtures.
+---
+
+# ULN to DOCX Workflow
+
+## 1. Author Clean ULN Source
+- Follow [prompt.txt](../../../prompt.txt) (including Section K for grammar handouts and bullet lists) and `.agents/rules/docx-formatting-standards.md`.
+- Save transient `.uln` drafts and PNG previews in the scratch directory rather than the repository root.
+- If the user asks to omit exercises, drop both the exercise blocks and their answer keys.
+- Use `- ` inside `[P1]` for level-1 bullets and `+ ` inside `[P2]` for level-2 sub-bullets (hanging indents and `KeepWithNext` are handled natively by the compiler).
+- Insert `[PAGE_BREAK]` on its own line before any major section (`[H2]`, etc.) that should start cleanly on a new page.
+- Strip emojis, em/en dashes, raw LaTeX, backticks, stray visible pipes, and unrequested citation or disclaimer notes.
+
+## 2. Compile, Audit & Render Previews in One Command
+Run the existing CLI from the repository root instead of writing a per-file Python script:
+
+```powershell
+py tools/uln_cli.py "<input.uln>" "<output.docx>" --compact --verify --preview-dir "<preview_dir>"
+```
+
+Useful flags in [uln_cli.py](../../../tools/uln_cli.py):
+- `--compact`: tighter handout spacing, compact shading boxes, auto-sized dense text tables, default `11.0pt` and margins `1.0 / 1.0 / 1.4 / 1.3 cm`.
+- `--size <pt>` and `--margin-top/--margin-bottom/--margin-left/--margin-right <cm>`: override defaults without editing code.
+- `--verify`: runs `audit_docx()` (ZIP CRC, ULN tag leaks, inline `{...}` leaks, stray `*`, bullet dots, em/en dashes, pipes, LaTeX, backticks, emojis, `<blank>` tags) and exits non-zero if any issue is found.
+- `--pdf` / `--preview-dir <dir>`: exports PDF safely (auto-staging when targeting `Downloads`) and renders PNG pages via PyMuPDF.
+- `--no-shading` / `--no-page-numbers`: turn off default subtle shading (`#ECEFF4` table headers, `#F7F8FA` rich callout boxes) or footer page numbers.
+
+Locked output safety: when the target `.docx` in `Downloads` is currently open in Word, `uln_cli.py` writes to a timestamped fallback instead of crashing.
+
+## 3. Visually Verify Previews
+- Read key rendered `page_*.png` files (at minimum page 1, pages containing headings with IPA/tables/boxes, and the last page) to confirm:
+  1. Clean page balance with no tiny 1-3 line trailing spillover page. Adjust `--size`, margins, or concise wording in the `.uln` file and re-run `uln_cli.py` if needed.
+  2. Proper heading capitalization and lowercase IPA symbols inside `/.../`.
+  3. Clean `- ` and `+ ` hanging indents and intact table borders.
+- Check that no headless `WINWORD` process (`MainWindowHandle -eq 0`) remains after completion.
+
+## 4. When Changing Core Formatting Code
+1. Apply the minimal surgical fix in `core/` or `renderers/` (keeping the XML fast path in `ooxml_builder.py` and Word COM fallback paths in sync).
+2. Update [prompt.txt](../../../prompt.txt) if syntax or renderer contract changed.
+3. Add or update coverage in [uln_format_fixtures.json](../../../tests/uln_format_fixtures.json) (currently 30 fixtures).
+4. Syntax-check modified Python modules with `py -m py_compile ...` and compile the full fixture suite to confirm 0 audit errors and embedded raw ULN round-trip via `extract_raw_uln()`.
+5. Commit explicitly staged tracked files (never `settings.json`) and push to `origin main`.
