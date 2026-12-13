@@ -49,6 +49,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - `output/` (`8.0 MB`) — ~70 historical `test_*.docx` and timestamped PDFs plus stale Word lock file `~$ng_bai_bien_bao_traffic_signs.docx`.
 
 ## 3. Current State & Recently Completed Work
+- **Dec 13 workspace hub relocation**: Relocated from `RANDOM PROJECT` into `C:\Users\ACER\Desktop\Mr.P Projects\JSON TO DOCX CONVERTER`; updated `.agents/skills/english-exam-pack-builder/SKILL.md` path references.
 - **Dec 13 table auto-numbering & word-family upgrade**:
   - Added `[TABLE: autonum]` support (`core/models.py`, `core/parser.py`, `renderers/base.py`, `renderers/common/ooxml_builder.py`, `renderers/common/fast_com.py`, `renderers/exercises/tables.py`, `prompt.txt`) generating per-table native Word `/word/numbering.xml` continuous auto-numbering (**1 vertically-centered number per word family**: column 1 uses `vMerge` across `[TR]`/`[TR_SUB]` siblings, with a dedicated `abstractNum` per table and no `startOverride` so deleting whole rows or cutting chunks in Word never restarts numbering to `1`).
   - `[TR_SUB]` word-family rows render with subtle thin inner hairline dividers (`sz=2`, `#C2C2C2`), tightened inner vertical cell margins (~`22 dxa`) so family siblings sit closer together, and darker/thicker borders (`sz=6`, `#262626`) separating distinct entries/word families.
