@@ -558,7 +558,11 @@ class FastSelectionProxy:
             if blocks:
                 # Emit trailing empty paragraph carrying active tab/indent state so cursor matches direct COM exactly
                 tail_ppr = _build_ppr_xml(self._pf._vstate, tuple(self._pf._tabs._xml_tabs), "")
-                opc = wrap_flat_opc("".join(blocks) + f"<w:p>{tail_ppr}</w:p>")
+                opc = wrap_flat_opc(
+                    "".join(blocks) + f"<w:p>{tail_ppr}</w:p>",
+                    font_name=self._def_font_name,
+                    font_size_pt=self._def_font_size,
+                )
                 blocks.clear()
                 self._raw.InsertXML(opc)
                 try:

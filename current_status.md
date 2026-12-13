@@ -1,0 +1,87 @@
+# Current Status - JSON TO DOCX CONVERTER (`ULN to DOCX Studio`)
+
+- **Last Updated**: 2026-12-13
+- **Status**: Active (`VERSION` = `1.0.7`)
+- **Primary Stack**: Python (`py`), `pywin32` (`win32com.client` Microsoft Word COM) + Flat-OPC WordprocessingML batching, FastAPI + uvicorn, Vanilla HTML/CSS/JS (`web/`), Tkinter desktop GUI (`gui/`), PyMuPDF (`fitz`), PyInstaller (`tools/build_portable.py`)
+- **Launch / Port**: `py start.py` -> `http://127.0.0.1:8899` | CLI: `py tools/uln_cli.py "<in.uln>" "<out.docx>" --compact --verify --preview-dir "<dir>"`
+- **Deploy Target**: Local runtime + portable Windows EXE build (`tools/build_portable.py`, `tools/publish_release.py`)
+- **Git**: Branch `main` | Remote `origin` (`https://github.com/CallMeMrPenguin/Docx-Converter.git`) | Auto-commits & pushes verified changes explicitly (excluding untracked `settings.json` and 5 loose root `.jpg` files)
+
+## 1. Purpose & Core Capabilities
+Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring studio built specifically for Vietnamese English teaching materials (Global Success Grades 6-9 exam packs, theory compendiums, grammar handouts, worksheets, answer keys, matrices). Drives real MS Word via `pywin32` COM combined with Flat-OPC XML batching (`Range.InsertXML`) for up to 15x faster compilation while embedding raw ULN inside `.docx` for lossless round-trip editing.
+- **Core features**: Native `[TOC]` dynamic Table of Contents, `[TITLE]` & centered major headings, `[H1]`/`[H2]` IPA-preserving casing, `[H3]` Vietnamese sentence case, landscape orientation, B&W table styles, column ratios, grouped `TR_SUB` rows, native `- `/`+ ` hanging-indent bullets, per-question MCQ alignment, `[QUOTE]` passages, `[BOX]` callouts, `[PIC]`/`[PIC_GRID]` image embedding, `11-13pt` (headings `14pt`) font bounds, clean `10/15/20mm` or Decree 30 margins, automated `audit_docx()` QA gate, and PyMuPDF PNG preview rendering.
+
+## 2. Complete File & Module Map
+
+### Root Entrypoints, Specs & Config
+- `start.py` (`39L`) — Launches FastAPI `ULN to DOCX Studio` on `127.0.0.1:8899` with UTF-8 stdio reconfigure.
+- `prompt.txt` (`461L`) — Canonical ULN syntax specification and AI authoring contract (must stay synced with compiler changes).
+- `VERSION` (`1L`) — Current release string (`1.0.7`).
+- `futureplan.md` (`342L`) — Commercial release & licensing roadmap (Cython `.pyd` + Nuitka EXE + VPS license server; not yet implemented).
+- `AGENTS.md`, `.agents/skills.json`, `.agents/rules/{compiler-and-runtime.md, docx-formatting-standards.md}`, `.agents/skills/{uln-docx-workflow, english-exam-pack-builder}/SKILL.md`, `current_status.md` — Complete workspace agent rules, skills, and living status.
+- `settings.json` (`15L`) — Untracked local user UI settings (never commit).
+- **Clutter / legacy at root**: `new_session_default_rules.md` (`494L`, stale Center Manager copy), `RULE.md` (`75L`), `uln_test.txt` (`27L`), `backup_before_split/` (`0.2 MB`), `test pic/tofu.jpg`, and 5 untracked root `.jpg` images (`1796908124878_...jpg`..`1796908124923_...jpg`, `~643 KB`).
+
+### `core/` (Parser, AST & Compiler Orchestrator)
+- `core/compiler.py` (`612L`) — `ULNCompiler`, shared headless Word lifecycle (`_acquire_shared_word`, `close_shared_word`, `atexit` cleanup), `Downloads` Protected View staging, PDF export, `audit_docx()`, and `extract_raw_uln()`. Always import `core.compiler` before `renderers.*`.
+- `core/parser.py` (`623L`) — `ULNParser`, `parse_pic_tag`, `parse_inline_spans`, `split_bracket_safe_columns`.
+- `core/models.py` (`57L`) — Dataclasses (`InlineSpan`, `PicInfo`, `ULNTableCell`, `ULNTableRow`, `ULNTableData`, `ULNBlock`).
+- `core/utils.py` (`253L`) — Natural sorting, question prefix splitting, option parsing, title/sentence casing, `uppercase_preserve_ipa`.
+
+### `renderers/` (Word COM & Flat-OPC Rendering Engine)
+- `renderers/base.py` (`1362L`) — `ULNWordRenderer` orchestrating mixins and progress block counting.
+- `renderers/__init__.py` (`74L`) & `renderers/utils.py` (`37L`) — Mixin assembly (`RendererBlocksMixin`) and utility re-exports.
+- `renderers/common/fast_com.py` (`720L`) — `FastSelectionProxy` / `FastFontProxy` / `FastTabStopsProxy` batching COM RPCs.
+- `renderers/common/ooxml_builder.py` (`466L`) — Flat-OPC WordprocessingML XML generators for `Range.InsertXML()` fast path.
+- `renderers/common/typography.py` (`233L`) — Font application and `GdiTextMeasurer` for width calculations.
+- `renderers/common/inline_writer.py` (`134L`), `numbering.py` (`118L`), `units_and_colors.py` (`78L`) — Inline span writing, auto-numbering, cm/pt and color/highlight conversion.
+- `renderers/exercises/` — `tab_columns.py` (`1053L`), `tables.py` (`555L`), `boxes.py` (`520L`), `mcq_options.py` (`362L`), `pictures.py` (`213L`), `containers.py` (`52L`).
+
+### `server/`, `web/`, `services/`, `gui/`, `tools/`, `tests/`
+- `server/app.py` (`701L`) — Local FastAPI REST server (`/api/heartbeat`, `/api/shutdown`, `/api/status`, `/api/sample`, `/api/prompt`, `/api/settings`, compile/export/image endpoints).
+- `web/` — Active vanilla web studio UI: `index.html` (`502L`), `app.js` (`1619L`), `styles.css` (`1580L`).
+- `services/image_service.py` (`139L`) — WEBP/HEIC/AVIF/BMP image conversion and thumbnails for Word compatibility.
+- `services/updater_service.py` (`314L`) — GitHub Releases update checker, SHA-256 verification, and auto-installer.
+- `gui/` — Tkinter Flat Minimal Light desktop GUI (`app.py`, `theme.py`, `components/{image_queue, search_bar, settings_panel, status_bar}.py`, `dialogs/{docx_picker, image_preview, prompt_editor, update_modal}.py`). `gui/legacy_tk/` holds 12 old backward-compatibility shims.
+- `tools/` — `uln_cli.py` (`141L`, primary CLI compiler/verifier/previewer), `run_user_uln.py` (`112L`), `build_portable.py` (`108L`) + `DocxConverter_Portable.spec`, `publish_release.py` (`162L`).
+- `tests/uln_format_fixtures.json` (`977L`) — 30-fixture ULN regression suite.
+- `scratch/` — 2 old test scripts (`test_all_boxes_perfect.py`, `test_dynamic_stats.py`).
+- `output/` (`8.0 MB`) — ~70 historical `test_*.docx` and timestamped PDFs plus stale Word lock file `~$ng_bai_bien_bao_traffic_signs.docx`.
+
+## 3. Current State & Recently Completed Work
+- **Dec 13 table auto-numbering & word-family upgrade**:
+  - Added `[TABLE: autonum]` support (`core/models.py`, `core/parser.py`, `renderers/base.py`, `renderers/common/ooxml_builder.py`, `renderers/common/fast_com.py`, `renderers/exercises/tables.py`, `prompt.txt`) generating per-table native Word `/word/numbering.xml` continuous auto-numbering (`1, 2, 3...`) with **zero `vMerge`** so deleting or cutting rows never causes column misalignment or restarts numbering at `1`.
+  - `[TR_SUB]` word-family rows render with subtle thin inner hairline dividers (`sz=2`, `#C2C2C2`), tightened inner vertical cell margins (~`22 dxa`) so family siblings sit closer together, and darker/thicker borders (`sz=6`, `#262626`) separating distinct entries/word families.
+  - Enabled shared `test-analysis` skill (cumulative per-grade/nature exam blueprint system) and aligned `AGENTS.md` with universal `git-auto-push.md`.
+- **Dec 10 compiler & typography upgrades (commits `5069029`..`78bac4b`)**:
+  - Added landscape orientation, B&W table style, custom column ratios, and grouped `TR_SUB` rows.
+  - Added native Word dynamic `[TOC]` (bold entries, live F9), `[TITLE]`, centered major headings, and strict `11-13pt` (`14pt` major heading) font bounds.
+  - Enforced clean page margins (`20 -> 15 -> 10 mm` highest-to-lowest or Vietnam Decree 30/2020/NĐ-CP), whole/`.5` paragraph numbers, and symmetric `1.5mm / 2.5mm` table cell padding.
+- Workspace `.agents/rules/` (`compiler-and-runtime.md`, `docx-formatting-standards.md`), both domain skills (`uln-docx-workflow`, `english-exam-pack-builder`), `AGENTS.md`, and `.agents/skills.json` are in place.
+
+## 4. Known Issues, Gaps & What Is Missing
+- **Commercial/subscription roadmap (`futureplan.md`) not built**: Cython `.pyd` compilation, Nuitka single-EXE packaging, and VPS license/Stripe auth server are documented plans only.
+- **Untracked files in working tree**: 5 loose `.jpg` files dropped at repo root and untracked local `settings.json` (`settings.json` is not yet listed in `.gitignore`).
+- **Known parser limitation**: `[PIC_GRID] ... [/PIC_GRID]` must remain standalone outside `[NUM] ... [/NUM]`.
+- **Dual UI surfaces**: Both `web/` (active FastAPI localhost UI) and `gui/` (Tkinter desktop app + `gui/legacy_tk/` shims) exist; `gui/legacy_tk/` should be verified unused before pruning.
+- **Clutter & stale files**: `output/` (`8.0 MB` of `test_*.docx` + stale `~$` lock file), `backup_before_split/`, stale `new_session_default_rules.md`, duplicate `RULE.md`, `test pic/` (space in folder name), and repo `scratch/` test scripts.
+- **No automated CI / pytest runner**: Fixture verification runs manually via `tools/uln_cli.py` or scratch loops against `tests/uln_format_fixtures.json`.
+
+## 5. Active Runtime, Data & Integration Dependencies
+- Requires Windows + Microsoft Word installed locally (`pywin32` COM automation; never leave headless `WINWORD.EXE` with `MainWindowHandle -eq 0` orphaned).
+- Local studio port `8899` (`py start.py`).
+- Read-only textbook/curriculum reference files live externally under `C:\Users\ACER\Desktop\UpKids_Materials\`.
+- Always stage `.docx` files located under `C:\Users\ACER\Downloads\` into a temp/scratch dir before calling `word.Documents.Open()` to prevent Protected View hangs.
+- Untracked local file: `settings.json` (never commit).
+
+## 6. Immediate Next Steps / Open Decisions
+- Add `settings.json` and `output/` to `.gitignore`, inspect/remove or relocate the 5 untracked root `.jpg` files, and commit `AGENTS.md`, `.agents/skills.json`, and `current_status.md` to `origin main`.
+- Clean `output/` (`test_*.docx` + stale `~$` lockfile), delete `backup_before_split/`, stale `new_session_default_rules.md`, and duplicate `RULE.md` once confirmed.
+- Keep `tests/uln_format_fixtures.json` expanded to cover the new Dec 10 `[TOC]`, `[TITLE]`, landscape, and `TR_SUB` features if not yet covered.
+
+## 7. Recent Change Log
+- 2026-12-13: Upgraded `[TABLE: autonum]` & `[TR_SUB]` renderer to emit unmerged continuous native Word auto-numbering (`word/numbering.xml`), thin hairline + tighter inner spacing inside word families, and darker outer separators; enabled `test-analysis` skill and universal `git-auto-push.md` rule.
+- 2026-12-12: Enabled shared `mcq-item-design` skill (CEFR/cognitive distractor calibration + offline `audit_mcq_options.py` gate) in `.agents/skills.json`, `AGENTS.md`, and `english-exam-pack-builder`.
+- 2026-12-12: Created initial `current_status.md` baseline capturing Dec 10 commits (`5069029`..`78bac4b`) and full module map.
+- 2026-12-10 (`78bac4b`, `f0caeb2`, `41dada9`, `5069029`): Added `[TOC]`, `[TITLE]`, landscape, B&W tables, `TR_SUB`, clean margin/number rules, and `11-13pt` font bounds.
+- 2026-12-10 (`4941a1b`): Added `.agents/` workspace rules and skills (`uln-docx-workflow`, `english-exam-pack-builder`) plus `AGENTS.md` and `.agents/skills.json`.

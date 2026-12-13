@@ -332,6 +332,23 @@ class TableRendererMixin:
                 tbl_font_pt = max(11.0, font_size - 1.0) if (is_dense_text and font_size > 11.0) else font_size
                 bw_print = bool(getattr(self, "table_bw_style", False))
                 hdr_font_pt = min(13.0, tbl_font_pt + 1.0) if bw_print else tbl_font_pt
+                has_subrows = any(getattr(r, "is_subrow", False) for r in tdata.rows)
+                use_autonum = bool(getattr(tdata, "auto_number", False))
+                if not use_autonum and has_subrows and not tdata.borderless and tdata.rows and tdata.rows[0].is_header and tdata.rows[0].cells:
+                    hdr0 = re.sub(r'\s+', ' ', tdata.rows[0].cells[0].content.strip().lower())
+                    if hdr0 in {"no", "no.", "stt", "#"}:
+                        data_c0 = [
+                            r.cells[0].content.strip()
+                            for r in tdata.rows[1:]
+                            if r.cells and r.cells[0].content.strip()
+                        ]
+                        if not data_c0 or all(re.match(r'^\d+$', v) for v in data_c0):
+                            use_autonum = True
+                autonum_id = None
+                if use_autonum:
+                    next_nid = int(getattr(self, "_table_autonum_seq", 0)) + 1
+                    self._table_autonum_seq = next_nid
+                    autonum_id = next_nid
                 tbl_xml = build_bordered_table_xml(
                     tdata, col_widths_pt, col_alignments, font_name, tbl_font_pt,
                     instruction_color_bgr=ins_col, question_color_bgr=q_col,
@@ -342,12 +359,13 @@ class TableRendererMixin:
                     line_twips=240 if is_dense_text else None,
                     bw_print=bw_print,
                     header_font_size_pt=hdr_font_pt,
+                    autonum_id=autonum_id,
                 )
                 queued = hasattr(sel, "append_block_xml") and sel.append_block_xml(tbl_xml)
                 if not queued:
                     flush_sel(sel)
                     raw_sel = getattr(sel, "raw", sel)
-                    raw_sel.InsertXML(wrap_flat_opc(tbl_xml))
+                    raw_sel.InsertXML(wrap_flat_opc(tbl_xml, font_name=font_name, font_size_pt=tbl_font_pt))
                     end_pos = max(0, int(doc.Content.End) - 1)
                     doc.Range(end_pos, end_pos).Select()
                     invalidate_sel(sel)
@@ -505,21 +523,7 @@ class TableRendererMixin:
                     self.write_inline_spans(cell_sel, cell_obj.spans, default_bold=cell_obj.is_header)
                     flush_sel(cell_sel)
 
-        # Merge column 1 vertically for consecutive [TR_SUB] continuation rows (bottom-up)
-        r_ptr = num_rows
-        while r_ptr >= 2:
-            if getattr(tdata.rows[r_ptr - 1], "is_subrow", False):
-                r_end = r_ptr
-                r_start = r_ptr - 1
-                while r_start >= 2 and getattr(tdata.rows[r_start - 1], "is_subrow", False):
-                    r_start -= 1
-                try:
-                    tbl.Cell(r_start, 1).Merge(tbl.Cell(r_end, 1))
-                except Exception:
-                    pass
-                r_ptr = r_start - 1
-            else:
-                r_ptr -= 1
+        # Keep [TR_SUB] rows unmerged so row deletions and Word auto-numbering never misalign.
 
         try:
             flush_sel(sel)

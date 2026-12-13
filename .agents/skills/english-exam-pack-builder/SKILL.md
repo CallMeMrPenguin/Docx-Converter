@@ -10,7 +10,7 @@ description: >-
 # Global Success Exam Pack & Theory Builder
 
 ## 1. Source Verification (Ground Truth Order)
-1. **Uploaded matrix & sample test** (for section counts, task types, scoring, cognitive levels `NB / TH / VD`, and masthead style).
+1. **Uploaded matrix, sample test & cumulative `test-analysis` blueprint** (check `C:\Users\ACER\Desktop\RANDOM PROJECT\.agents\skills\test-analysis\blueprints\` first; whenever a new sample test is given, run `test-analysis` to merge findings into the matching `<track><grade>_<nature>.md` blueprint for section counts, task types, scoring, cognitive levels `NB / TH / VD`, distractor DNA, and masthead style).
 2. **Local textbook & reference files** under `C:\Users\ACER\Desktop\UpKids_Materials\` (`GS6` - `GS9` SGK/SBT scanned PDFs, Grammar/Vocabulary DOCX, and `grade 6` - `grade 9` CSVs).
    - Render key scanned SGK PDF pages (Book Map, *A Closer Look 1*, *A Closer Look 2*, *Communication*, *Looking Back*) with PyMuPDF (`fitz`) and read them directly whenever checking pronunciation sounds, official `Remember!` grammar boxes, or Everyday English expressions.
    - Cross-check local DOCX/CSV references for source typos or shifted rows before reusing (never copy blindly).
@@ -29,6 +29,7 @@ description: >-
 ## 3. Content & Psychometric Quality
 - Enforce the exact requested unit range across passages, stems, options, distractors, and listening scripts/metadata (zero leaks from excluded units).
 - Mix section and question order across test codes (`002` - `0NN`) while keeping difficulty 1:1 with the reference test.
+- Apply the shared **`mcq-item-design`** skill (`C:\Users\ACER\Desktop\RANDOM PROJECT\.agents\skills\mcq-item-design\SKILL.md`) for every multiple-choice section so options are strictly real attested English words calibrated to the grade's CEFR band and `NB / TH / VD` tier (no hallucinated pseudo-words, no out-of-level C1/C2 traps, no non-functional `a/an`/POS/length giveaways). Run `py "C:\Users\ACER\Desktop\RANDOM PROJECT\.agents\skills\mcq-item-design\scripts\audit_mcq_options.py" "<file.uln|file.json>" --grade <N>` before compiling final test packs.
 - Vary distractor styles with no repeatable pattern across codes; balance A/B/C/D answer counts, avoid more than 3 identical answers in a row, balance option lengths, and avoid first-letter giveaways in rearrangement questions.
 - Use `[word]{b,u}` for closest/opposite-meaning target words and `**word**` for pronoun reference targets (no yellow highlight fill).
 - For theory compendiums (no exercises unless asked), organize each unit starting on a fresh page (`[H1]`), covering Pronunciation (with IPA preserved), Core Vocabulary, Word Forms & Collocations, Grammar (formulas, usages, signal words, common traps), Everyday English, plus a printable final summary matched to the exam matrix.

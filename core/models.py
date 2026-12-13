@@ -37,6 +37,7 @@ class ULNTableData:
     rows: List[ULNTableRow] = field(default_factory=list)
     borderless: bool = False
     col_ratios: Optional[List[float]] = None
+    auto_number: bool = False
 
 @dataclass
 class ULNBlock:

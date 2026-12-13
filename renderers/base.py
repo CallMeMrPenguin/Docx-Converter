@@ -88,6 +88,7 @@ class ULNWordRenderer(RendererBlocksMixin):
         self.box_shading = self.settings.get("box_shading", "F7F8FA")
         self.table_bw_style = bool(self.settings.get("bw_style", False))
         self._pending_page_break = False
+        self._table_autonum_seq = 0
 
         # Question & Option Styling Settings
         self.question_prefix = self.settings.get("question_prefix", "")  # e.g. "", "Question ", "Câu "

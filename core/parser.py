@@ -219,11 +219,12 @@ class ULNParser:
         table_lines: List[str] = []
         table_borderless = False
         table_col_ratios: Optional[List[float]] = None
+        table_auto_number = False
 
         in_pic_grid = False
         pic_grid_lines: List[str] = []
 
-        def flush_table(tbl_lines: List[str], borderless: bool, col_ratios: Optional[List[float]] = None):
+        def flush_table(tbl_lines: List[str], borderless: bool, col_ratios: Optional[List[float]] = None, auto_number: bool = False):
             rows: List[ULNTableRow] = []
             for tline in tbl_lines:
                 tline_trim = tline.strip()
@@ -265,7 +266,7 @@ class ULNParser:
                     c_spans = parse_inline_spans(c_clean, default_bold=is_hdr)
                     cells.append(ULNTableCell(content=c_clean, is_header=is_hdr, spans=c_spans, align=cell_align))
                 rows.append(ULNTableRow(cells=cells, is_header=is_hdr, is_subrow=is_sub))
-            tbl_data = ULNTableData(rows=rows, borderless=borderless, col_ratios=col_ratios)
+            tbl_data = ULNTableData(rows=rows, borderless=borderless, col_ratios=col_ratios, auto_number=auto_number)
             blocks.append(ULNBlock(tag="TABLE", table_data=tbl_data))
 
         def flush_pic_grid(grid_lines: List[str]):
@@ -338,6 +339,7 @@ class ULNParser:
                 in_table = True
                 table_lines = []
                 table_borderless = "borderless" in trimmed.lower()
+                table_auto_number = bool(re.search(r'\bauto[_-]?num(?:ber)?\b', trimmed, flags=re.IGNORECASE))
                 table_col_ratios = None
                 m_cols = re.search(r'cols\s*=\s*([0-9]+(?:\.[0-9]+)?(?:\s*,\s*[0-9]+(?:\.[0-9]+)?)+)', trimmed, flags=re.IGNORECASE)
                 if m_cols:
@@ -352,9 +354,10 @@ class ULNParser:
             if in_table:
                 if trimmed.upper() == "[/TABLE]":
                     in_table = False
-                    flush_table(table_lines, table_borderless, table_col_ratios)
+                    flush_table(table_lines, table_borderless, table_col_ratios, table_auto_number)
                     table_lines = []
                     table_col_ratios = None
+                    table_auto_number = False
                 else:
                     table_lines.append(line)
                 continue

@@ -34,7 +34,7 @@ _WML_HL_MAP = {
     "darkgray": "darkGray", "darkgrey": "darkGray", "black": "black",
 }
 
-_FLAT_OPC_HEAD = (
+_FLAT_OPC_HEAD_PRE_RELS = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<?mso-application progid="Word.Document"?>'
     '<pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">'
@@ -45,6 +45,8 @@ _FLAT_OPC_HEAD = (
     '<pkg:part pkg:name="/word/_rels/document.xml.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml">'
     '<pkg:xmlData><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+)
+_FLAT_OPC_HEAD_POST_RELS = (
     '</Relationships></pkg:xmlData></pkg:part>'
     '<pkg:part pkg:name="/word/styles.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml">'
     '<pkg:xmlData><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
@@ -56,12 +58,16 @@ _FLAT_OPC_HEAD = (
     '<w:style w:type="paragraph" w:styleId="Heading5"><w:name w:val="heading 5"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="4"/></w:pPr></w:style>'
     '<w:style w:type="paragraph" w:styleId="Heading6"><w:name w:val="heading 6"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:outlineLvl w:val="5"/></w:pPr></w:style>'
     '</w:styles></pkg:xmlData></pkg:part>'
+)
+_FLAT_OPC_DOC_OPEN = (
     '<pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml">'
     '<pkg:xmlData><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
     'xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
     '<w:body>'
 )
+_FLAT_OPC_HEAD = _FLAT_OPC_HEAD_PRE_RELS + _FLAT_OPC_HEAD_POST_RELS + _FLAT_OPC_DOC_OPEN
 _FLAT_OPC_TAIL = '</w:body></w:document></pkg:xmlData></pkg:part></pkg:package>'
+_NUM_ID_PAT = re.compile(r'<w:numId\s+w:val="(\d+)"\s*/>')
 
 
 def xml_esc(s: str) -> str:
@@ -173,8 +179,37 @@ def spans_to_runs_xml(
     return "".join(out)
 
 
-def wrap_flat_opc(body_inner_xml: str) -> str:
-    return f"{_FLAT_OPC_HEAD}{body_inner_xml}{_FLAT_OPC_TAIL}"
+def wrap_flat_opc(body_inner_xml: str, font_name: str = "Times New Roman", font_size_pt: float = 11.0) -> str:
+    num_ids = sorted({int(m) for m in _NUM_ID_PAT.findall(body_inner_xml)})
+    if not num_ids:
+        return f"{_FLAT_OPC_HEAD}{body_inner_xml}{_FLAT_OPC_TAIL}"
+    fn_e = xml_esc(font_name)
+    sz = int(round(font_size_pt * 2.0))
+    nums_xml = "".join(
+        f'<w:num w:numId="{nid}"><w:abstractNumId w:val="0"/>'
+        '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>'
+        for nid in num_ids
+    )
+    numbering_part = (
+        '<pkg:part pkg:name="/word/numbering.xml" '
+        'pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml">'
+        '<pkg:xmlData><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:abstractNum w:abstractNumId="0">'
+        '<w:multiLevelType w:val="singleLevel"/>'
+        '<w:lvl w:ilvl="0">'
+        '<w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1"/>'
+        '<w:lvlJc w:val="center"/><w:suff w:val="nothing"/>'
+        '<w:pPr><w:ind w:left="0" w:firstLine="0"/></w:pPr>'
+        f'<w:rPr><w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>'
+        f'<w:color w:val="000000"/><w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/></w:rPr>'
+        '</w:lvl></w:abstractNum>'
+        f'{nums_xml}</w:numbering></pkg:xmlData></pkg:part>'
+    )
+    rel_num = '<Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
+    return (
+        f"{_FLAT_OPC_HEAD_PRE_RELS}{rel_num}{_FLAT_OPC_HEAD_POST_RELS}"
+        f"{numbering_part}{_FLAT_OPC_DOC_OPEN}{body_inner_xml}{_FLAT_OPC_TAIL}"
+    )
 
 
 def _clean_fill_hex(val: Optional[str]) -> str:
@@ -200,12 +235,14 @@ def build_bordered_table_xml(
     line_twips: Optional[int] = None,
     bw_print: bool = False,
     header_font_size_pt: Optional[float] = None,
+    autonum_id: Optional[int] = None,
 ) -> str:
     """Builds exact WordprocessingML matching TableRendererMixin.render_table down to single twips."""
     num_cols = len(col_widths_pt)
     col_dxa = [max(120, pt_to_dxa(w)) for w in col_widths_pt]
     total_dxa = sum(col_dxa)
     pv = pt_to_dxa(cm_to_pt(pad_v_cm))
+    pv_sub = max(18, int(round(pv * 0.28)))
     ph = pt_to_dxa(cm_to_pt(pad_h_cm))
     rh = pt_to_dxa(cm_to_pt(row_height_cm)) if row_height_cm and row_height_cm > 0 else 0
     hdr_hex = "" if tdata.borderless else _clean_fill_hex(header_fill)
@@ -214,9 +251,11 @@ def build_bordered_table_xml(
     total_rows = len(tdata.rows)
 
     outer_sz = 8 if (bw_print or has_subrows) else border_sz
-    inner_sz = 4 if bw_print else border_sz
-    border_col = "1F1F1F" if bw_print else "000000"
-    inner_col = "4A4A4A" if bw_print else "000000"
+    inner_h_sz = 6 if has_subrows else (4 if bw_print else border_sz)
+    inner_v_sz = 4 if (bw_print or has_subrows) else border_sz
+    border_col = "1F1F1F" if (bw_print or has_subrows) else "000000"
+    inner_h_col = "262626" if has_subrows else ("4A4A4A" if bw_print else "000000")
+    inner_v_col = "4A4A4A" if (bw_print or has_subrows) else "000000"
 
     if tdata.borderless:
         borders_xml = (
@@ -232,8 +271,8 @@ def build_bordered_table_xml(
             f'<w:left w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
             f'<w:bottom w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
             f'<w:right w:val="single" w:sz="{outer_sz}" w:space="0" w:color="{border_col}"/>'
-            f'<w:insideH w:val="single" w:sz="{inner_sz}" w:space="0" w:color="{inner_col}"/>'
-            f'<w:insideV w:val="single" w:sz="{inner_sz}" w:space="0" w:color="{inner_col}"/>'
+            f'<w:insideH w:val="single" w:sz="{inner_h_sz}" w:space="0" w:color="{inner_h_col}"/>'
+            f'<w:insideV w:val="single" w:sz="{inner_v_sz}" w:space="0" w:color="{inner_v_col}"/>'
             '</w:tblBorders>'
         )
 
@@ -258,38 +297,61 @@ def build_bordered_table_xml(
     align_str_map = {"left": "left", "center": "center", "right": "right"}
     rows_xml: List[str] = []
 
+    fn_e = xml_esc(font_name)
+    num_sz_half = int(round(font_size_pt * 2.0))
+
     for r_idx, row_obj in enumerate(tdata.rows):
         is_sub = bool(getattr(row_obj, "is_subrow", False)) and r_idx > 0
         next_is_sub = (r_idx + 1 < total_rows) and bool(getattr(tdata.rows[r_idx + 1], "is_subrow", False))
+        in_family = has_subrows and not row_obj.is_header and (is_sub or next_is_sub)
         tr_hdr = '<w:tblHeader/>' if (r_idx == 0 and row_obj.is_header) else ''
-        tr_h_xml = f'<w:trHeight w:val="{rh}" w:hRule="atLeast"/>' if rh > 0 else ''
+        eff_rh = (min(rh, 240) if in_family else rh) if rh > 0 else 0
+        tr_h_xml = f'<w:trHeight w:val="{eff_rh}" w:hRule="atLeast"/>' if eff_rh > 0 else ''
         tr_pr = f'<w:trPr><w:cantSplit/>{tr_h_xml}{tr_hdr}</w:trPr>'
         keep_next_xml = '<w:keepNext/>' if (next_is_sub and not row_obj.is_header and group_sizes[r_idx] <= 6) else ''
+        tc_mar_xml = ''
+        if in_family:
+            ptop = pv_sub if is_sub else pv
+            pbot = pv_sub if next_is_sub else pv
+            tc_mar_xml = (
+                f'<w:tcMar><w:top w:w="{ptop}" w:type="dxa"/><w:left w:w="{ph}" w:type="dxa"/>'
+                f'<w:bottom w:w="{pbot}" w:type="dxa"/><w:right w:w="{ph}" w:type="dxa"/></w:tcMar>'
+            )
         tcs: List[str] = []
         for c_idx in range(num_cols):
             w_dxa = col_dxa[c_idx]
             is_hdr_cell = False
-            vmerge_xml = ''
             tc_borders_xml = ''
             if not tdata.borderless:
                 if row_obj.is_header and (bw_print or has_subrows):
                     tc_borders_xml = f'<w:tcBorders><w:bottom w:val="single" w:sz="10" w:space="0" w:color="{border_col}"/></w:tcBorders>'
-                elif has_subrows and not row_obj.is_header:
-                    if c_idx == 0:
-                        if is_sub:
-                            vmerge_xml = '<w:vMerge/>'
-                        elif next_is_sub:
-                            vmerge_xml = '<w:vMerge w:val="restart"/>'
-                    else:
-                        b_parts = []
-                        if is_sub:
-                            b_parts.append('<w:top w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
-                        if next_is_sub:
-                            b_parts.append('<w:bottom w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
-                        if b_parts:
-                            tc_borders_xml = f'<w:tcBorders>{"".join(b_parts)}</w:tcBorders>'
+                elif in_family:
+                    b_parts = []
+                    if is_sub:
+                        b_parts.append('<w:top w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
+                    if next_is_sub:
+                        b_parts.append('<w:bottom w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
+                    if b_parts:
+                        tc_borders_xml = f'<w:tcBorders>{"".join(b_parts)}</w:tcBorders>'
 
-            if c_idx == 0 and is_sub and has_subrows:
+            if autonum_id is not None and c_idx == 0 and not row_obj.is_header:
+                jc_val = "center"
+                p_xml = (
+                    f'<w:p><w:pPr>{keep_next_xml}'
+                    f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{autonum_id}"/></w:numPr>'
+                    f'<w:spacing w:before="0" w:after="0"{line_attr}/>'
+                    '<w:ind w:left="0" w:firstLine="0"/><w:jc w:val="center"/>'
+                    f'<w:rPr><w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>'
+                    f'<w:color w:val="000000"/><w:sz w:val="{num_sz_half}"/><w:szCs w:val="{num_sz_half}"/></w:rPr>'
+                    '</w:pPr></w:p>'
+                )
+                shd_xml = ''
+                tcs.append(
+                    f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{tc_borders_xml}{shd_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                )
+                continue
+
+            if c_idx == 0 and is_sub and has_subrows and autonum_id is None:
                 jc_val = jc_str_map.get(col_alignments[c_idx], "center")
                 runs_xml = ""
             elif c_idx < len(row_obj.cells):
@@ -323,7 +385,7 @@ def build_bordered_table_xml(
             shd_xml = f'<w:shd w:val="clear" w:color="auto" w:fill="{hdr_hex}"/>' if (hdr_hex and (is_hdr_cell or row_obj.is_header)) else ''
             p_xml = f'<w:p><w:pPr>{keep_next_xml}<w:spacing w:before="0" w:after="0"{line_attr}/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
             tcs.append(
-                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{vmerge_xml}{tc_borders_xml}{shd_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{tc_borders_xml}{shd_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
             )
         rows_xml.append(f'<w:tr>{tr_pr}{"".join(tcs)}</w:tr>')
 

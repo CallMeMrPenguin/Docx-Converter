@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "path": "../.agents/skills",
+      "include_only": [
+        "project-architect",
+        "folder-organizer",
+        "ui-standards",
+        "mcq-item-design",
+        "test-analysis",
+        "code-review",
+        "simplify-code",
+        "perf-opt",
+        "security-audit",
+        "diff-review",
+        "humanize-prose",
+        "web-ui-audit"
+      ]
+    }
+  ]
+}
