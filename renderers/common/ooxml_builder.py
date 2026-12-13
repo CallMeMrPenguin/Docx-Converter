@@ -327,27 +327,34 @@ def build_bordered_table_xml(
                     tc_borders_xml = f'<w:tcBorders><w:bottom w:val="single" w:sz="10" w:space="0" w:color="{border_col}"/></w:tcBorders>'
                 elif in_family:
                     b_parts = []
-                    if is_sub:
-                        b_parts.append('<w:top w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
-                    if next_is_sub:
-                        b_parts.append('<w:bottom w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
+                    if c_idx == 0:
+                        if is_sub:
+                            b_parts.append('<w:top w:val="nil"/>')
+                        if next_is_sub:
+                            b_parts.append('<w:bottom w:val="nil"/>')
+                    else:
+                        if is_sub:
+                            b_parts.append('<w:top w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
+                        if next_is_sub:
+                            b_parts.append('<w:bottom w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
                     if b_parts:
                         tc_borders_xml = f'<w:tcBorders>{"".join(b_parts)}</w:tcBorders>'
 
             if autonum_id is not None and c_idx == 0 and not row_obj.is_header:
-                jc_val = "center"
-                p_xml = (
-                    f'<w:p><w:pPr>{keep_next_xml}'
-                    f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{autonum_id}"/></w:numPr>'
-                    f'<w:spacing w:before="0" w:after="0"{line_attr}/>'
-                    '<w:ind w:left="0" w:firstLine="0"/><w:jc w:val="center"/>'
-                    f'<w:rPr><w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>'
-                    f'<w:color w:val="000000"/><w:sz w:val="{num_sz_half}"/><w:szCs w:val="{num_sz_half}"/></w:rPr>'
-                    '</w:pPr></w:p>'
-                )
-                shd_xml = ''
+                if not is_sub:
+                    p_xml = (
+                        f'<w:p><w:pPr>{keep_next_xml}'
+                        f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{autonum_id}"/></w:numPr>'
+                        f'<w:spacing w:before="0" w:after="0"{line_attr}/>'
+                        '<w:ind w:left="0" w:firstLine="0"/><w:jc w:val="center"/>'
+                        f'<w:rPr><w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>'
+                        f'<w:color w:val="000000"/><w:sz w:val="{num_sz_half}"/><w:szCs w:val="{num_sz_half}"/></w:rPr>'
+                        '</w:pPr></w:p>'
+                    )
+                else:
+                    p_xml = f'<w:p><w:pPr>{keep_next_xml}<w:spacing w:before="0" w:after="0"{line_attr}/><w:jc w:val="center"/></w:pPr></w:p>'
                 tcs.append(
-                    f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{tc_borders_xml}{shd_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                    f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{tc_borders_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
                 )
                 continue
 
