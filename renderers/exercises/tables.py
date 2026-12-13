@@ -523,7 +523,21 @@ class TableRendererMixin:
                     self.write_inline_spans(cell_sel, cell_obj.spans, default_bold=cell_obj.is_header)
                     flush_sel(cell_sel)
 
-        # Keep [TR_SUB] rows unmerged so row deletions and Word auto-numbering never misalign.
+        # Merge column 1 vertically for consecutive [TR_SUB] continuation rows (bottom-up)
+        r_ptr = num_rows
+        while r_ptr >= 2:
+            if getattr(tdata.rows[r_ptr - 1], "is_subrow", False):
+                r_end = r_ptr
+                r_start = r_ptr - 1
+                while r_start >= 2 and getattr(tdata.rows[r_start - 1], "is_subrow", False):
+                    r_start -= 1
+                try:
+                    tbl.Cell(r_start, 1).Merge(tbl.Cell(r_end, 1))
+                except Exception:
+                    pass
+                r_ptr = r_start - 1
+            else:
+                r_ptr -= 1
 
         try:
             flush_sel(sel)

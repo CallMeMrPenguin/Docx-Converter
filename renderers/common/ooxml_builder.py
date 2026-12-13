@@ -185,16 +185,10 @@ def wrap_flat_opc(body_inner_xml: str, font_name: str = "Times New Roman", font_
         return f"{_FLAT_OPC_HEAD}{body_inner_xml}{_FLAT_OPC_TAIL}"
     fn_e = xml_esc(font_name)
     sz = int(round(font_size_pt * 2.0))
-    nums_xml = "".join(
-        f'<w:num w:numId="{nid}"><w:abstractNumId w:val="0"/>'
-        '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>'
-        for nid in num_ids
-    )
-    numbering_part = (
-        '<pkg:part pkg:name="/word/numbering.xml" '
-        'pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml">'
-        '<pkg:xmlData><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        '<w:abstractNum w:abstractNumId="0">'
+    # Give each table its own abstractNum (no lvlOverride/startOverride) so Word never restarts
+    # auto-numbering to 1 mid-table when deleting rows in vertically merged tables.
+    abs_xml = "".join(
+        f'<w:abstractNum w:abstractNumId="{nid}">'
         '<w:multiLevelType w:val="singleLevel"/>'
         '<w:lvl w:ilvl="0">'
         '<w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1"/>'
@@ -203,7 +197,17 @@ def wrap_flat_opc(body_inner_xml: str, font_name: str = "Times New Roman", font_
         f'<w:rPr><w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>'
         f'<w:color w:val="000000"/><w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/></w:rPr>'
         '</w:lvl></w:abstractNum>'
-        f'{nums_xml}</w:numbering></pkg:xmlData></pkg:part>'
+        for nid in num_ids
+    )
+    nums_xml = "".join(
+        f'<w:num w:numId="{nid}"><w:abstractNumId w:val="{nid}"/></w:num>'
+        for nid in num_ids
+    )
+    numbering_part = (
+        '<pkg:part pkg:name="/word/numbering.xml" '
+        'pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml">'
+        '<pkg:xmlData><w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f'{abs_xml}{nums_xml}</w:numbering></pkg:xmlData></pkg:part>'
     )
     rel_num = '<Relationship Id="rIdN" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
     return (
@@ -321,24 +325,25 @@ def build_bordered_table_xml(
         for c_idx in range(num_cols):
             w_dxa = col_dxa[c_idx]
             is_hdr_cell = False
+            vmerge_xml = ''
             tc_borders_xml = ''
             if not tdata.borderless:
                 if row_obj.is_header and (bw_print or has_subrows):
                     tc_borders_xml = f'<w:tcBorders><w:bottom w:val="single" w:sz="10" w:space="0" w:color="{border_col}"/></w:tcBorders>'
                 elif in_family:
-                    b_parts = []
                     if c_idx == 0:
                         if is_sub:
-                            b_parts.append('<w:top w:val="nil"/>')
-                        if next_is_sub:
-                            b_parts.append('<w:bottom w:val="nil"/>')
+                            vmerge_xml = '<w:vMerge/>'
+                        elif next_is_sub:
+                            vmerge_xml = '<w:vMerge w:val="restart"/>'
                     else:
+                        b_parts = []
                         if is_sub:
                             b_parts.append('<w:top w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
                         if next_is_sub:
                             b_parts.append('<w:bottom w:val="single" w:sz="2" w:space="0" w:color="C2C2C2"/>')
-                    if b_parts:
-                        tc_borders_xml = f'<w:tcBorders>{"".join(b_parts)}</w:tcBorders>'
+                        if b_parts:
+                            tc_borders_xml = f'<w:tcBorders>{"".join(b_parts)}</w:tcBorders>'
 
             if autonum_id is not None and c_idx == 0 and not row_obj.is_header:
                 if not is_sub:
@@ -354,7 +359,7 @@ def build_bordered_table_xml(
                 else:
                     p_xml = f'<w:p><w:pPr>{keep_next_xml}<w:spacing w:before="0" w:after="0"{line_attr}/><w:jc w:val="center"/></w:pPr></w:p>'
                 tcs.append(
-                    f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{tc_borders_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                    f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{vmerge_xml}{tc_borders_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
                 )
                 continue
 
@@ -392,7 +397,7 @@ def build_bordered_table_xml(
             shd_xml = f'<w:shd w:val="clear" w:color="auto" w:fill="{hdr_hex}"/>' if (hdr_hex and (is_hdr_cell or row_obj.is_header)) else ''
             p_xml = f'<w:p><w:pPr>{keep_next_xml}<w:spacing w:before="0" w:after="0"{line_attr}/>{jc_xml}</w:pPr>{runs_xml}</w:p>'
             tcs.append(
-                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{tc_borders_xml}{shd_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
+                f'<w:tc><w:tcPr><w:tcW w:w="{w_dxa}" w:type="dxa"/>{vmerge_xml}{tc_borders_xml}{shd_xml}{tc_mar_xml}<w:vAlign w:val="center"/></w:tcPr>{p_xml}</w:tc>'
             )
         rows_xml.append(f'<w:tr>{tr_pr}{"".join(tcs)}</w:tr>')
 

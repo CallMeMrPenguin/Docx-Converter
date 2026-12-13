@@ -50,7 +50,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 
 ## 3. Current State & Recently Completed Work
 - **Dec 13 table auto-numbering & word-family upgrade**:
-  - Added `[TABLE: autonum]` support (`core/models.py`, `core/parser.py`, `renderers/base.py`, `renderers/common/ooxml_builder.py`, `renderers/common/fast_com.py`, `renderers/exercises/tables.py`, `prompt.txt`) generating per-table native Word `/word/numbering.xml` continuous auto-numbering (**1 number per word family**: headword `[TR]` auto-numbered `1, 2, 3...`, sibling `[TR_SUB]` rows unnumbered with `<w:top w:val="nil"/>` / `<w:bottom w:val="nil"/>` in column 1) with **zero `vMerge`** so deleting or cutting rows never causes column misalignment or restarts numbering at `1`.
+  - Added `[TABLE: autonum]` support (`core/models.py`, `core/parser.py`, `renderers/base.py`, `renderers/common/ooxml_builder.py`, `renderers/common/fast_com.py`, `renderers/exercises/tables.py`, `prompt.txt`) generating per-table native Word `/word/numbering.xml` continuous auto-numbering (**1 vertically-centered number per word family**: column 1 uses `vMerge` across `[TR]`/`[TR_SUB]` siblings, with a dedicated `abstractNum` per table and no `startOverride` so deleting whole rows or cutting chunks in Word never restarts numbering to `1`).
   - `[TR_SUB]` word-family rows render with subtle thin inner hairline dividers (`sz=2`, `#C2C2C2`), tightened inner vertical cell margins (~`22 dxa`) so family siblings sit closer together, and darker/thicker borders (`sz=6`, `#262626`) separating distinct entries/word families.
   - Enabled shared `test-analysis` skill (cumulative per-grade/nature exam blueprint system) and aligned `AGENTS.md` with universal `git-auto-push.md`.
 - **Dec 10 compiler & typography upgrades (commits `5069029`..`78bac4b`)**:
@@ -80,7 +80,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - Keep `tests/uln_format_fixtures.json` expanded to cover the new Dec 10 `[TOC]`, `[TITLE]`, landscape, and `TR_SUB` features if not yet covered.
 
 ## 7. Recent Change Log
-- 2026-12-13: Upgraded `[TABLE: autonum]` & `[TR_SUB]` renderer to emit unmerged continuous native Word auto-numbering (`word/numbering.xml`, 1 auto-number per word family with hidden inner Col 1 border via `nil`), thin hairline + tighter inner spacing inside word families, and darker outer separators; enabled `test-analysis` skill and universal `git-auto-push.md` rule.
+- 2026-12-13: Upgraded `[TABLE: autonum]` & `[TR_SUB]` renderer to emit vertically merged `No.` cells with per-table `abstractNum` live Word auto-numbering (`word/numbering.xml`, 1 vertically-centered auto-number per word family, zero restart on whole-row deletion), thin hairline + tighter inner spacing inside word families, and darker outer separators; enabled `test-analysis` skill and universal `git-auto-push.md` rule.
 - 2026-12-12: Enabled shared `mcq-item-design` skill (CEFR/cognitive distractor calibration + offline `audit_mcq_options.py` gate) in `.agents/skills.json`, `AGENTS.md`, and `english-exam-pack-builder`.
 - 2026-12-12: Created initial `current_status.md` baseline capturing Dec 10 commits (`5069029`..`78bac4b`) and full module map.
 - 2026-12-10 (`78bac4b`, `f0caeb2`, `41dada9`, `5069029`): Added `[TOC]`, `[TITLE]`, landscape, B&W tables, `TR_SUB`, clean margin/number rules, and `11-13pt` font bounds.
