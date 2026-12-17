@@ -5,6 +5,12 @@ description: Typography, bullet symbols, emphasis, character hygiene, and clean-
 
 # DOCX & ULN Formatting Standards
 
+## Conversion, Consistency & Asset Rules
+- **Local format rules take precedence by default:** Whenever converting scanned images, PDFs, or raw text into `.docx`, ALWAYS normalize structure, headings, question numbering (`Question 1.` consistently), section titles, T/F tables, spacing, margins, and typography to these local `JSON TO DOCX CONVERTER` rules — never copy inconsistent or messy source formatting unless the user explicitly states to copy the source format verbatim.
+- **Multi-test packets:** Split multi-test packets into **separate `.docx` files** (one test per file) plus a paired **Answer Key `.docx`** file, rather than merging all tests into one combined document, unless the user explicitly asks for a single merged file.
+- **Signs & notices (never raw cropped scans):** Never embed raw cropped photocopies/camera scans for signs, notices, or posters. First search for the clean original graphic/icon; if unavailable, recreate a clean, high-resolution vector-style graphic (SVG rendered at high DPI via headless Chromium/Playwright) matching the exact wording, icon, and visual style of the sign or notice.
+- **Table statement alignment:** Never apply `:Header:` centering to wide text/statement columns in `[TABLE]` (e.g., always write `[TH] Statements {align:left} | :True: | :False:` — never `:Statements:`), so numbered statements always render cleanly left-aligned while narrow `True`/`False`/`Key` columns stay centered.
+
 ## Layout & Block Tags
 - Default font: `Times New Roman`. Compiler margin settings are always in **cm** (never inches).
 - **Page margins (strict, highest-to-lowest selection):** Use **only** `2.0 cm` (`20 mm`), `1.5 cm` (`15 mm`), `1.0 cm` (`10 mm`), or official Vietnam administrative law standard (**Nghị định 30/2020/NĐ-CP**: Portrait top/bottom `2.0 - 2.5 cm`, left `3.0 - 3.5 cm`, right `1.5 - 2.0 cm`; Landscape top `3.0 - 3.5 cm`, bottom `1.5 - 2.0 cm`, left/right `2.0 - 2.5 cm`). Always try margins from **highest to lowest** (`2.0 -> 1.5 -> 1.0 cm`) and keep the highest margin that prevents awkward wrapping so tables do not leave excessive empty whitespace. Never pick irregular margin decimals such as `0.72`, `0.90`, `1.25`, `1.3`, or `1.4 cm`. Keep `HeaderDistance` and `FooterDistance` at `0.5 cm` (for `1.0 - 1.5 cm` margins) or `1.0 cm` (for `>= 2.0 cm` margins).

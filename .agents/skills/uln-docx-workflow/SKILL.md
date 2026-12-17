@@ -10,6 +10,8 @@ description: >-
 
 ## 1. Author Clean ULN Source
 - Follow [prompt.txt](../../../prompt.txt) (including Section K for grammar handouts and bullet lists) and `.agents/rules/docx-formatting-standards.md`.
+- **Match local format rules by default:** When converting scanned/raw sources to `.docx`, standardize headings, numbering (`Question #N.`), T/F tables (`Statements {align:left} | :True: | :False:`), British English spelling, and layout to local standards unless the user explicitly asks to preserve source formatting. Split multi-test packs into separate test `.docx` files plus a paired Answer Key `.docx`.
+- **Clean signs & notices:** Never drop raw cropped scan rectangles into `[PIC]` — find the actual clean sign/icon or render a crisp recreated vector/SVG sign at high DPI.
 - Save transient `.uln` drafts and PNG previews in the scratch directory rather than the repository root.
 - If the user asks to omit exercises, drop both the exercise blocks and their answer keys.
 - Use `- ` inside `[P1]` for level-1 bullets and `+ ` inside `[P2]` for level-2 sub-bullets (hanging indents and `KeepWithNext` are handled natively by the compiler).

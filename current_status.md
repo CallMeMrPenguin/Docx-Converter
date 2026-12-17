@@ -1,6 +1,6 @@
 # Current Status - JSON TO DOCX CONVERTER (`ULN to DOCX Studio`)
 
-- **Last Updated**: 2026-12-13
+- **Last Updated**: 2026-12-17
 - **Status**: Active (`VERSION` = `1.0.7`)
 - **Primary Stack**: Python (`py`), `pywin32` (`win32com.client` Microsoft Word COM) + Flat-OPC WordprocessingML batching, FastAPI + uvicorn, Vanilla HTML/CSS/JS (`web/`), Tkinter desktop GUI (`gui/`), PyMuPDF (`fitz`), PyInstaller (`tools/build_portable.py`)
 - **Launch / Port**: `py start.py` -> `http://127.0.0.1:8899` | CLI: `py tools/uln_cli.py "<in.uln>" "<out.docx>" --compact --verify --preview-dir "<dir>"`
@@ -81,6 +81,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - Keep `tests/uln_format_fixtures.json` expanded to cover the new Dec 10 `[TOC]`, `[TITLE]`, landscape, and `TR_SUB` features if not yet covered.
 
 ## 7. Recent Change Log
+- 2026-12-17: Added standing conversion rules in `.agents/rules/docx-formatting-standards.md` and `.agents/skills/uln-docx-workflow/SKILL.md`: normalize converted documents to local formatting rules by default (unless told to copy source layout), split multi-test packs into separate `.docx` files with paired Answer Key files, recreate clean vector-grade signs/notices instead of embedding cropped scans, and enforce `{align:left}` on wide `[TABLE]` statement columns.
 - 2026-12-13: Upgraded `[TABLE: autonum]` & `[TR_SUB]` renderer to emit vertically merged `No.` cells with per-table `abstractNum` live Word auto-numbering (`word/numbering.xml`, 1 vertically-centered auto-number per word family, zero restart on whole-row deletion), thin hairline + tighter inner spacing inside word families, and darker outer separators; enabled `test-analysis` skill and universal `git-auto-push.md` rule.
 - 2026-12-12: Enabled shared `mcq-item-design` skill (CEFR/cognitive distractor calibration + offline `audit_mcq_options.py` gate) in `.agents/skills.json`, `AGENTS.md`, and `english-exam-pack-builder`.
 - 2026-12-12: Created initial `current_status.md` baseline capturing Dec 10 commits (`5069029`..`78bac4b`) and full module map.
