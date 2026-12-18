@@ -5,6 +5,7 @@
       "include_only": [
         "project-architect",
         "folder-organizer",
+        "info-extraction",
         "ui-standards",
         "mcq-item-design",
         "test-analysis",
