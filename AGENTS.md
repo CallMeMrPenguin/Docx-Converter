@@ -32,8 +32,8 @@ This repository already maintains detailed always-on rules and domain skills —
 - `start.py` — Studio launcher.
 
 ## 4. Skill & Rule Governance
-- **Allowed (General)**: `project-architect`, `folder-organizer`, `info-extraction`, `code-review`, `simplify-code`, `perf-opt`, `security-audit`, `diff-review`
-- **Allowed (Stack / Domain)**: `uln-docx-workflow`, `english-exam-pack-builder`, `mcq-item-design`, `test-analysis`, `testcreation`, `ui-standards` (when editing `web/` only), `web-ui-audit` (when auditing `web/` only), `docx-pywin32-only`, `humanize-prose` (**only** when the user explicitly asks to rewrite/polish prose — never on verbatim textbook passages, exam keys, or ULN tags).
+- **Allowed (General)**: `project-architect`, `folder-organizer`, `info-extraction`, `systematic-debugging`, `webapp-testing`, `code-review`, `simplify-code`, `perf-opt`, `security-audit`, `diff-review`
+- **Allowed (Stack / Domain)**: `uln-docx-workflow`, `english-exam-pack-builder`, `mcq-item-design`, `test-analysis`, `testcreation`, `fastapi-python`, `pdf-toolkit`, `ui-standards` (when editing `web/` only), `web-ui-audit` (when auditing `web/` only), `docx-pywin32-only`, `humanize-prose` (**only** when the user explicitly asks to rewrite/polish prose — never on verbatim textbook passages, exam keys, or ULN tags).
 - **Disallowed**: `react-perf`, `react-patterns`, `react-transitions`, `vercel-deploy` (no React/Next.js/Vercel — `web/` is vanilla JS), `cf-worker-d1`, `postgres-sql`, `playwright-tool`, `scroll-landing`, `wayground-quiz-workflow`.
 - **Shared Rule Overrides**:
   - Visible vertical pipes (`|`) are **forbidden** in prose, headings, subtitles, and non-word-bank boxes (`|` is strictly a ULN delimiter).

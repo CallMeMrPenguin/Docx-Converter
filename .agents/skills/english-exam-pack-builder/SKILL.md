@@ -10,9 +10,10 @@ description: >-
 # Global Success Exam Pack & Theory Builder
 
 ## 1. Source Verification (Ground Truth Order)
-1. **Uploaded matrix, sample test & cumulative `test-analysis` blueprint** (check `C:\Users\ACER\Desktop\Mr.P Projects\.agents\skills\test-analysis\blueprints\` first; whenever a new sample test is given, run `test-analysis` to merge findings into the matching `<track><grade>_<nature>.md` blueprint for section counts, task types, scoring, cognitive levels `NB / TH / VD`, distractor DNA, and masthead style).
-2. **Local textbook & reference files** under `C:\Users\ACER\Desktop\UpKids_Materials\` (`GS6` - `GS9` SGK/SBT scanned PDFs, Grammar/Vocabulary DOCX, and `grade 6` - `grade 9` CSVs).
-   - Render key scanned SGK PDF pages (Book Map, *A Closer Look 1*, *A Closer Look 2*, *Communication*, *Looking Back*) with PyMuPDF (`fitz`) and read them directly whenever checking pronunciation sounds, official `Remember!` grammar boxes, or Everyday English expressions.
+1. **Master orchestrator & cumulative blueprint**: When invoked directly or via `/testcreation` (as the `.docx` exam deliverable adapter), check `C:\Users\ACER\Desktop\Mr.P Projects\.agents\skills\test-analysis\blueprints\` first; whenever a new sample test is given, run `test-analysis` to merge findings into the matching `<track><grade>_<nature>.md` blueprint for section counts, task types, scoring, cognitive levels `NB / TH / VD`, distractor DNA, and masthead style.
+2. **Local textbook & reference files** under `C:\Users\ACER\Desktop\UpKids_Materials\` (`GS6` - `GS9` SGK/SBT scanned PDFs, Grammar/Vocabulary DOCX, and `grade 6` - `grade 9` CSVs):
+   - Always check existing `info-extraction` saved caches/corpora first before re-rendering scanned PDF pages.
+   - When verifying uncached pronunciation sounds, official `Remember!` grammar boxes, or Everyday English expressions, render exact scanned SGK PDF pages (Book Map, *A Closer Look 1*, *A Closer Look 2*, *Communication*, *Looking Back*) with PyMuPDF (`fitz` / `pdf-toolkit`) and read them directly.
    - Cross-check local DOCX/CSV references for source typos or shifted rows before reusing (never copy blindly).
 3. **Web search** as a secondary cross-check only; never let generic online summaries override the scanned textbook Book Map or sample exam.
 

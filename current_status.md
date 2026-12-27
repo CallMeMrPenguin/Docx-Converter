@@ -1,6 +1,6 @@
 # Current Status - JSON TO DOCX CONVERTER (`ULN to DOCX Studio`)
 
-- **Last Updated**: 2026-12-21
+- **Last Updated**: 2026-12-27
 - **Status**: Active (`VERSION` = `1.0.7`)
 - **Primary Stack**: Python (`py`), `pywin32` (`win32com.client` Microsoft Word COM) + Flat-OPC WordprocessingML batching, FastAPI + uvicorn, Vanilla HTML/CSS/JS (`web/`), Tkinter desktop GUI (`gui/`), PyMuPDF (`fitz`), PyInstaller (`tools/build_portable.py`)
 - **Launch / Port**: `py start.py` -> `http://127.0.0.1:8899` | CLI: `py tools/uln_cli.py "<in.uln>" "<out.docx>" --compact --verify --preview-dir "<dir>"`
@@ -81,6 +81,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - Keep `tests/uln_format_fixtures.json` expanded to cover the new Dec 10 `[TOC]`, `[TITLE]`, landscape, and `TR_SUB` features if not yet covered.
 
 ## 7. Recent Change Log
+- 2026-12-27: Enabled new shared skills (`systematic-debugging`, `webapp-testing`, `fastapi-python`, `pdf-toolkit`) in `AGENTS.md` & `.agents/skills.json`, and refreshed local `uln-docx-workflow` & `english-exam-pack-builder` skills.
 - 2026-12-21: Enabled shared `testcreation` (`/testcreation` master orchestrator + IELTS difficulty estimator + self-learning memory) in `.agents/skills.json` and `AGENTS.md`.
 - 2026-12-18: Enabled shared `info-extraction` skill in `.agents/skills.json` and `AGENTS.md` (paired with universal `.agents/rules/file-size-limits.md`).
 - 2026-12-17: Added standing conversion rules in `.agents/rules/docx-formatting-standards.md` and `.agents/skills/uln-docx-workflow/SKILL.md`: normalize converted documents to local formatting rules by default (unless told to copy source layout), split multi-test packs into separate `.docx` files with paired Answer Key files, recreate clean vector-grade signs/notices instead of embedding cropped scans, and enforce `{align:left}` on wide `[TABLE]` statement columns.

@@ -9,7 +9,7 @@ description: >-
 # ULN to DOCX Workflow
 
 ## 1. Author Clean ULN Source
-- Follow [prompt.txt](../../../prompt.txt) (including Section K for grammar handouts and bullet lists) and `.agents/rules/docx-formatting-standards.md`.
+- Follow [prompt.txt](../../../prompt.txt) (including Section K for grammar handouts and bullet lists), `.agents/rules/docx-formatting-standards.md`, and universal `docx-pywin32-only.md` (always headless `pywin32` Word COM with `finally` teardown, staging files out of `Downloads`, and verifying rendered PDF numbering via PyMuPDF rather than raw `<w:t>` XML since Word auto-numbering uses `<w:numPr>`).
 - **Match local format rules by default:** When converting scanned/raw sources to `.docx`, standardize headings, numbering (`Question #N.`), T/F tables (`Statements {align:left} | :True: | :False:`), British English spelling, and layout to local standards unless the user explicitly asks to preserve source formatting. Split multi-test packs into separate test `.docx` files plus a paired Answer Key `.docx`.
 - **Clean signs & notices:** Never drop raw cropped scan rectangles into `[PIC]` — find the actual clean sign/icon or render a crisp recreated vector/SVG sign at high DPI.
 - Save transient `.uln` drafts and PNG previews in the scratch directory rather than the repository root.

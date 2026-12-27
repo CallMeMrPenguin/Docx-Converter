@@ -16,7 +16,11 @@
         "security-audit",
         "diff-review",
         "humanize-prose",
-        "web-ui-audit"
+        "web-ui-audit",
+        "systematic-debugging",
+        "webapp-testing",
+        "fastapi-python",
+        "pdf-toolkit"
       ]
     }
   ]
