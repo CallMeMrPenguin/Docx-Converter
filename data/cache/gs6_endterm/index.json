@@ -125,8 +125,32 @@
       "method": "automated crawl + high-res scan inspection",
       "status": "complete",
       "extracted_at": "2026-12-29",
-      "lines": 64,
-      "size_kb": 7.5
+      "lines": 56,
+      "size_kb": 7.4
+    },
+    {
+      "id": "gs6_grammar_subfacets",
+      "file": "grammar_subfacets_u1_u6.md",
+      "topic": "Research-grounded GS6 Units 1-6 grammar & phonetics sub-facet coverage matrix (anti-template-cloning)",
+      "keys": [
+        "grammar_subfacets",
+        "present_simple",
+        "present_continuous",
+        "comparatives",
+        "quantifiers",
+        "modals",
+        "possessive",
+        "prepositions",
+        "phonetics_u5_t"
+      ],
+      "source": "UpKids_Materials/GS6/GS 6 - Grammar.docx + SGK Tap 1 A Closer Look 1-2 + De cuong CV7991",
+      "source_version": "2026-12-29",
+      "coverage": "All 7 GS6 Tap 1 grammar domains (44 distinct sub-facets) + 8 same-grapheme phonetics pools incl. U5 t",
+      "method": "Full DOCX theory extraction + SGK Remember box inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 103,
+      "size_kb": 13.7
     }
   ]
 }
