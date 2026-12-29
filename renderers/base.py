@@ -1221,11 +1221,16 @@ class ULNWordRenderer(RendererBlocksMixin):
 
             elif tag == "PIC":
                 if block.pic:
-                    space_before_pic = 14 if (self.last_rendered_tag == "BOX") else 6
+                    try:
+                        sel.Range.ListFormat.RemoveNumbers()
+                    except Exception:
+                        pass
+                    space_before_pic = 14 if (self.last_rendered_tag == "BOX") else (4 if self.compact else 6)
                     sel.ParagraphFormat.LeftIndent = 0
                     sel.ParagraphFormat.FirstLineIndent = 0
                     sel.ParagraphFormat.SpaceBefore = space_before_pic
-                    sel.ParagraphFormat.SpaceAfter = 6
+                    sel.ParagraphFormat.SpaceAfter = 4 if self.compact else 6
+                    sel.ParagraphFormat.KeepWithNext = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag == "OPT")
                     if block.pic.pos == "center":
                         sel.ParagraphFormat.Alignment = 1
                     else:
@@ -1233,6 +1238,8 @@ class ULNWordRenderer(RendererBlocksMixin):
 
                     self.render_pic(sel, doc, block.pic)
                     sel.TypeParagraph()
+                    sel.ParagraphFormat.Alignment = 0
+                    sel.ParagraphFormat.KeepWithNext = False
 
             if word_is_visible:
                 try:
