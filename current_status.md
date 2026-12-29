@@ -86,6 +86,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - Keep `tests/uln_format_fixtures.json` expanded to cover the new Dec 10 `[TOC]`, `[TITLE]`, landscape, and `TR_SUB` features if not yet covered.
 
 ## 7. Recent Change Log
+- 2026-12-29: Added standing Sign & Notice rules in `.agents/rules/docx-formatting-standards.md`, `.agents/skills/uln-docx-workflow/SKILL.md`, and `.agents/skills/english-exam-pack-builder/SKILL.md`: source clean isolated real-world sign graphics online first (just the sign, zero background scenery) instead of drawing custom signs, and enforce notice content physical font size `>=` test body font size (preferring native `[BOX]` at exact body size).
 - 2026-12-29: Completed deep GS6 End-of-Term I (`Công văn 7991`) format analysis (`N01`–`N04` + 4-page study outline), merged into cumulative blueprint `gs6_endterm.md` (`samples=5`), verified 26 live SGK/SBT MP3 tracks from `loigiaihay.com`, and saved the validated preparation cache & 10-test master plan in `data/cache/gs6_endterm/`.
 - 2026-12-27: Enabled new shared skills (`systematic-debugging`, `webapp-testing`, `fastapi-python`, `pdf-toolkit`) in `AGENTS.md` & `.agents/skills.json`, and refreshed local `uln-docx-workflow` & `english-exam-pack-builder` skills.
 - 2026-12-21: Enabled shared `testcreation` (`/testcreation` master orchestrator + IELTS difficulty estimator + self-learning memory) in `.agents/skills.json` and `AGENTS.md`.
