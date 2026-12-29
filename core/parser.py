@@ -420,10 +420,12 @@ class ULNParser:
             if trimmed.upper() in ("[NUM]", "[/NUM]"):
                 continue
 
-            # Handle multi-line [BOX] ... [/BOX] or [WORDBANK] ... [/WORDBANK]
+            # Handle multi-line [BOX] / [FORMULA] / [WORDBANK] containers
+            _upper_t = trimmed.upper()
             is_box_start = (
-                trimmed.upper() == "[BOX]" or trimmed.upper().startswith("[BOX] ") or trimmed.upper().startswith("[BOX:") or
-                trimmed.upper() == "[WORDBANK]" or trimmed.upper().startswith("[WORDBANK] ") or trimmed.upper().startswith("[WORDBANK:")
+                _upper_t == "[BOX]" or _upper_t.startswith("[BOX] ") or _upper_t.startswith("[BOX:") or
+                _upper_t == "[FORMULA]" or _upper_t.startswith("[FORMULA] ") or _upper_t.startswith("[FORMULA:") or
+                _upper_t == "[WORDBANK]" or _upper_t.startswith("[WORDBANK] ") or _upper_t.startswith("[WORDBANK:")
             )
             if is_box_start:
                 end_bracket_idx = trimmed.find("]")
@@ -439,6 +441,10 @@ class ULNParser:
                         box_content = rest[:-6].strip()
                         blocks.append(ULNBlock(tag=box_tag, content=box_content, spans=parse_inline_spans(box_content)))
                         continue
+                    elif rest.upper().endswith("[/FORMULA]"):
+                        box_content = rest[:-10].strip()
+                        blocks.append(ULNBlock(tag=box_tag, content=box_content, spans=parse_inline_spans(box_content)))
+                        continue
                     elif rest.upper().endswith("[/WORDBANK]"):
                         box_content = rest[:-11].strip()
                         blocks.append(ULNBlock(tag=box_tag, content=box_content, spans=parse_inline_spans(box_content)))
@@ -449,7 +455,7 @@ class ULNParser:
                         continue
 
             if in_box:
-                if trimmed.upper() in ("[/BOX]", "[/WORDBANK]"):
+                if trimmed.upper() in ("[/BOX]", "[/FORMULA]", "[/WORDBANK]"):
                     in_box = False
                     box_content = "\n".join(box_lines)
                     blocks.append(ULNBlock(tag=box_tag, content=box_content, spans=parse_inline_spans(box_content)))

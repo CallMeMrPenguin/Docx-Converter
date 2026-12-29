@@ -972,6 +972,49 @@
           "Table body stays >= 11pt even in compact mode"
         ]
       }
+    },
+    {
+      "id": "rounded_formula_box_and_clean_examples",
+      "category": "handouts",
+      "name": "Centered 4-Rounded-Corner [FORMULA] Box, Clean › Sub-Bullets & Consistent Italic Examples",
+      "rule_ref": "prompt.txt Section 1 ([FORMULA]), Section K & docx-presentation skill",
+      "renderer_targets": ["core/parser.py", "renderers/exercises/boxes.py", "renderers/common/ooxml_builder.py", "renderers/base.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[H3] **1. Thì Quá khứ đơn (Past Simple)**",
+        "[P0] **Công thức với động từ To be:**",
+        "[FORMULA]",
+        "**(+):** S + was / were + ...",
+        "**(-):** S + wasn't / weren't + ...",
+        "**(?):** Was / Were + S + ...?",
+        "[/FORMULA]",
+        "[P0] **Phối hợp thì:**",
+        "[FORMULA] **Quá khứ tiếp diễn** + *when* + **Quá khứ đơn** [/FORMULA]",
+        "[P0] **Cách dùng:**",
+        "[P1] - Hành động đã xảy ra và kết thúc trong quá khứ.",
+        "[P2] › Chuỗi hành động liên tiếp trong câu chuyện.",
+        "[P0] ***Ví dụ:***",
+        "[P1] - *We* [visited]{b,i,u} *Da Nang with our grandparents last summer.*",
+        "[P2] *(Chúng tôi đã đi thăm Đà Nẵng cùng ông bà mùa hè năm ngoái.)*"
+      ],
+      "expected": {
+        "parsed_top_tags": ["H3", "P0", "FORMULA", "P0", "FORMULA", "P0", "P1", "P2", "P0", "P1", "P2"],
+        "docx_tables": 0,
+        "expected_shapes_min": 2,
+        "expected_substrings": [
+          "(+):",
+          "S + was / were + ...",
+          "Quá khứ tiếp diễn",
+          "Ví dụ:",
+          "visited"
+        ],
+        "checks": [
+          "Both multi-line and single-line [FORMULA] blocks render as centered 4-rounded-corner shapes with 0 Word tables",
+          "Multi-line (+)/(-)/(?) labels auto-align formula expressions on a clean tab stop inside the rounded box",
+          "Rich inline bold/italic spans are preserved inside rounded formula boxes",
+          "Level-2 sub-bullet › renders cleanly with hanging indent; Ví dụ: is bold italic and example content is italic with no box"
+        ]
+      }
     }
   ]
 }

@@ -1,7 +1,7 @@
 import re
 import math
 from typing import List, Tuple, Optional
-from core.models import ULNBlock
+from core.models import ULNBlock, InlineSpan
 from core.parser import parse_inline_spans
 from renderers.common.units_and_colors import cm_to_pt, parse_color_to_rgb_int
 from renderers.common.fast_com import flush_sel, invalidate_sel
@@ -154,7 +154,15 @@ class BoxesRendererMixin:
         font_name = getattr(self, "font_name", "Times New Roman")
         font_size = getattr(self, "font_size", 12.0)
 
-        is_word_bank = ('|' in raw_content) or (block.tag == "WORDBANK") or (block.tag.endswith(":bank"))
+        tag_upper = (block.tag or "BOX").strip().upper()
+        is_explicit_formula = (
+            tag_upper == "FORMULA"
+            or tag_upper.startswith("FORMULA:")
+            or tag_upper in ("BOX:FORMULA", "BOX:ROUNDED", "BOX:ROUND")
+        )
+        is_word_bank = (not is_explicit_formula) and (
+            ('|' in raw_content) or (tag_upper == "WORDBANK") or tag_upper.endswith(":BANK")
+        )
 
         is_adjacent_to_ins = False
         if blocks and 0 <= idx_block < len(blocks):
@@ -171,20 +179,24 @@ class BoxesRendererMixin:
             if not lines:
                 return
 
+            is_compact = bool(getattr(self, "compact", False))
+            has_inline_markup = any(
+                re.search(r'\*\*.*?\*\*|\*[^*]+?\*|\[[^\]]+\]\{[^\}]+\}', l) for l in lines
+            )
             is_rich_frame = (
-                len(lines) >= 2
-                and any(re.search(r'\*\*.*?\*\*|\*[^*]+?\*|\[[^\]]+\]\{[^\}]+\}', l) for l in lines)
+                (not is_explicit_formula)
+                and len(lines) >= 2
+                and has_inline_markup
             )
 
             if is_rich_frame:
                 def _box_bullet_level(line_s: str) -> int:
-                    if re.match(r'^\+\)?\s+', line_s):
+                    if re.match(r'^(?:\+\)?|›|→)\s+', line_s):
                         return 2
                     if re.match(r'^[-•]\s+', line_s):
                         return 1
                     return 0
 
-                is_compact = bool(getattr(self, "compact", False))
                 box_fill = getattr(self, "box_shading", "F7F8FA")
                 try:
                     lines_spans = [
@@ -297,20 +309,70 @@ class BoxesRendererMixin:
                 except Exception as e:
                     print(f"[ULNRenderer] Warning creating rich frame box table: {e}")
 
-            clean_lines = [self.strip_markup_for_measurement(l) for l in lines]
-            line_widths_pt = [self.measure_text_width_pt(doc, cl, font_name, font_size, is_bold=True) * 1.11 for cl in clean_lines]
-            max_line_w_pt = max(line_widths_pt) if line_widths_pt else 50.0
+            # Rounded-corner centered formula box (supports single-line [BOX] AND multi-line [FORMULA] / [BOX: formula])
+            label_pat = re.compile(
+                r'^(\*\*(?:\(\+\)|\(-\)|\(\?\)|[^*]{1,24}:)\*\*|\*\*(?:\(\+\)|\(-\)|\(\?\))\*\*:|\(\+\):?|\(-\):?|\(\?\):?)\s+(.+)$'
+            )
+            tab_stops_pt: Optional[List[float]] = None
+            lines_spans: List[List[InlineSpan]] = []
+            use_rich_spans = is_explicit_formula or has_inline_markup
+            default_bold_formula = not has_inline_markup
 
-            pad_left_pt = cm_to_pt(0.20)     # Exactly 2.0 mm left margin
-            pad_right_pt = cm_to_pt(0.20)    # Exactly 2.0 mm right margin
-            extra_buffer_pt = cm_to_pt(0.20) # 2.0 mm corner clearance buffer
+            if len(lines) >= 2 and all(label_pat.match(l) for l in lines):
+                parsed_pairs = []
+                max_label_w = 0.0
+                max_expr_w = 0.0
+                for l_txt in lines:
+                    m_lbl = label_pat.match(l_txt)
+                    lbl_raw, expr_raw = m_lbl.group(1).strip(), m_lbl.group(2).strip()
+                    lbl_clean = self.strip_markup_for_measurement(lbl_raw)
+                    expr_clean = self.strip_markup_for_measurement(expr_raw)
+                    lw = self.measure_text_width_pt(doc, lbl_clean, font_name, font_size, is_bold=True)
+                    ew = self.measure_text_width_pt(doc, expr_clean, font_name, font_size, is_bold=True) * 1.07
+                    max_label_w = max(max_label_w, lw)
+                    max_expr_w = max(max_expr_w, ew)
+                    parsed_pairs.append((lbl_raw, expr_raw))
+                tab_pos_pt = max_label_w + 8.0
+                tab_stops_pt = [0.0, tab_pos_pt]
+                max_line_w_pt = tab_pos_pt + max_expr_w
+                for lbl_raw, expr_raw in parsed_pairs:
+                    sp_lbl = parse_inline_spans(lbl_raw, default_bold=default_bold_formula)
+                    sp_expr = parse_inline_spans(expr_raw, default_bold=default_bold_formula)
+                    lines_spans.append(sp_lbl + [InlineSpan(text="\t")] + sp_expr)
+            else:
+                clean_lines = [self.strip_markup_for_measurement(l) for l in lines]
+                line_widths_pt = [
+                    self.measure_text_width_pt(doc, cl, font_name, font_size, is_bold=True) * 1.06
+                    for cl in clean_lines
+                ]
+                max_line_w_pt = max(line_widths_pt) if line_widths_pt else 50.0
+                for l_txt in lines:
+                    lines_spans.append(parse_inline_spans(l_txt, default_bold=default_bold_formula))
+
+            pad_left_pt = cm_to_pt(0.30 if is_explicit_formula else 0.25)
+            pad_right_pt = cm_to_pt(0.30 if is_explicit_formula else 0.25)
+            pad_v_pt = 3.5 if is_explicit_formula else 2.5
+            extra_buffer_pt = cm_to_pt(0.10 if is_explicit_formula else 0.20)
             total_pad_pt = pad_left_pt + pad_right_pt + extra_buffer_pt
 
             needed_w = max_line_w_pt + total_pad_pt
             box_width_pt = min(printable_width_pt, needed_w)
 
             num_lines = len(lines)
-            box_height_pt = (num_lines * (font_size * 1.25)) + (font_size * 0.40) + 2.0
+            inner_gap_dxa = 15 if (is_explicit_formula and num_lines >= 2) else 0
+            if is_explicit_formula:
+                line_h = font_size * (1.22 if num_lines >= 2 else 1.20)
+                gap_pt = (inner_gap_dxa / 10.0) if num_lines >= 2 else 0.0
+                box_height_pt = (num_lines * (line_h + gap_pt)) + (2.0 * pad_v_pt) + 1.5
+            else:
+                box_height_pt = (num_lines * (font_size * 1.25)) + (font_size * 0.40) + 2.0
+
+            sp_before = 3.0 if (is_compact or is_explicit_formula) else 8.0
+            sp_after = 0.0 if is_explicit_formula else (2.0 if is_compact else 6.0)
+            stroke_w = 0.85 if is_explicit_formula else 1.0
+            corner_r = 5.5 if is_explicit_formula else None
+            ins_col = parse_color_to_rgb_int(getattr(self, "instruction_color", None))
+            q_col = parse_color_to_rgb_int(getattr(self, "question_color", None))
 
             # Fast zero-RPC XML path when lines fit without automatic multi-line wrapping
             if getattr(sel, "is_xml_batch", False) and needed_w <= printable_width_pt:
@@ -320,12 +382,25 @@ class BoxesRendererMixin:
                 box_p_xml = build_roundrect_box_para_xml(
                     cleaned_out, box_width_pt, box_height_pt,
                     pad_left_pt, pad_right_pt, font_name, font_size,
-                    center_lines=(num_lines == 1), word_wrap=True,
-                    keep_with_next=is_adjacent_to_ins, shape_id=sid,
+                    center_lines=(num_lines == 1),
+                    tab_stops_pt=tab_stops_pt,
+                    word_wrap=True,
+                    keep_with_next=is_adjacent_to_ins,
+                    shape_id=sid,
+                    lines_spans=lines_spans if use_rich_spans else None,
+                    default_bold=default_bold_formula,
+                    pad_v_pt=pad_v_pt,
+                    space_before_pt=sp_before,
+                    space_after_pt=sp_after,
+                    stroke_pt=stroke_w,
+                    corner_radius_pt=corner_r,
+                    inner_line_gap_dxa=inner_gap_dxa,
+                    instruction_color_bgr=ins_col,
+                    question_color_bgr=q_col,
                 )
                 if sel.append_block_xml(box_p_xml):
                     sel.ParagraphFormat.SpaceBefore = 0
-                    sel.ParagraphFormat.SpaceAfter = 4
+                    sel.ParagraphFormat.SpaceAfter = 2 if is_compact else 4
                     sel.ParagraphFormat.Alignment = 0
                     self.last_rendered_tag = "BOX"
                     return
@@ -333,9 +408,15 @@ class BoxesRendererMixin:
             try:
                 flush_sel(sel)
                 shape = doc.Shapes.AddShape(5, 0, 0, box_width_pt, box_height_pt)
+                if corner_r is not None:
+                    try:
+                        min_dim = max(12.0, min(box_width_pt, box_height_pt))
+                        shape.Adjustments[1] = min(0.28, max(0.08, corner_r / min_dim))
+                    except Exception:
+                        pass
                 tf = shape.TextFrame
-                tf.MarginTop = 0
-                tf.MarginBottom = 0
+                tf.MarginTop = pad_v_pt
+                tf.MarginBottom = pad_v_pt
                 tf.MarginLeft = pad_left_pt
                 tf.MarginRight = pad_right_pt
                 try:
@@ -351,39 +432,60 @@ class BoxesRendererMixin:
                 except Exception:
                     pass
 
-                # Keep anchor spacing matching original p_anchor behavior
                 try:
                     apf = sel.raw.ParagraphFormat
-                    apf.SpaceBefore = 14.0
-                    apf.SpaceAfter = 14.0
+                    apf.SpaceBefore = sp_before
+                    apf.SpaceAfter = sp_after
+                    apf.Alignment = 1
                     apf.KeepWithNext = is_adjacent_to_ins
                 except Exception:
                     pass
                 shape.Fill.Visible = False
                 ln_obj = shape.Line
-                ln_obj.Weight = 1.0
+                ln_obj.Weight = stroke_w
                 ln_obj.ForeColor.RGB = 0
 
                 tr = tf.TextRange
                 tr_font = tr.Font
                 self.apply_font_family(tr_font, font_name, font_size)
-                tr_font.Bold = 1
+                tr_font.Bold = 1 if default_bold_formula else 0
                 tr_font.Color = 0
-                tr.Text = "\n".join(self.clean_box_item(l) for l in lines)
+                if use_rich_spans:
+                    tr.Text = ""
+                    tr.Select()
+                    raw_sel = sel.raw
+                    for l_i, sp_list in enumerate(lines_spans):
+                        for sp in sp_list:
+                            raw_sel.Font.Name = font_name
+                            raw_sel.Font.Size = font_size
+                            raw_sel.Font.Bold = 1 if (sp.bold or default_bold_formula) else 0
+                            raw_sel.Font.Italic = 1 if sp.italic else 0
+                            raw_sel.Font.Underline = 1 if sp.underline else 0
+                            raw_sel.Font.Color = parse_color_to_rgb_int(sp.color) if sp.color else 0
+                            raw_sel.TypeText(sp.text)
+                        if l_i < len(lines_spans) - 1:
+                            raw_sel.TypeParagraph()
+                else:
+                    tr.Text = "\n".join(self.clean_box_item(l) for l in lines)
 
                 is_single_line = (num_lines == 1)
                 tr_pf = tr.ParagraphFormat
-                tr_pf.SpaceBefore = 0
-                tr_pf.SpaceAfter = 0
+                tr_pf.SpaceBefore = inner_gap_dxa / 20.0
+                tr_pf.SpaceAfter = inner_gap_dxa / 20.0
                 tr_pf.LineSpacingRule = 0
                 tr_pf.Alignment = 1 if is_single_line else 0
+                if tab_stops_pt and len(tab_stops_pt) > 1:
+                    tr_ts = tr_pf.TabStops
+                    tr_ts.ClearAll()
+                    for t_pt in tab_stops_pt[1:]:
+                        tr_ts.Add(Position=t_pt, Alignment=0)
 
                 try:
                     actual_lines = tr.ComputeStatistics(1)
                 except Exception:
                     actual_lines = num_lines
 
-                actual_box_height_pt = (actual_lines * (font_size * 1.25)) + (font_size * 0.40) + 2.0
+                actual_box_height_pt = (actual_lines * (font_size * 1.28 + (inner_gap_dxa / 10.0))) + (2.0 * pad_v_pt) + 3.0
                 shape.Height = actual_box_height_pt
 
                 try:
@@ -505,14 +607,16 @@ class BoxesRendererMixin:
             end_range = doc.Range(doc.Content.End - 1, doc.Content.End - 1)
             end_range.Select()
             invalidate_sel(sel)
+            is_compact_ep = bool(getattr(self, "compact", False))
+            ep_sp = 4.0 if (is_compact_ep or is_explicit_formula) else 8.0
             sel.ParagraphFormat.LeftIndent = 0
             sel.ParagraphFormat.RightIndent = 0
             sel.ParagraphFormat.Alignment = 1
-            sel.ParagraphFormat.SpaceBefore = 14.0
-            sel.ParagraphFormat.SpaceAfter = 14.0
+            sel.ParagraphFormat.SpaceBefore = ep_sp
+            sel.ParagraphFormat.SpaceAfter = ep_sp
             sel.TypeParagraph()
             sel.ParagraphFormat.SpaceBefore = 0
-            sel.ParagraphFormat.SpaceAfter = 4
+            sel.ParagraphFormat.SpaceAfter = 2 if is_compact_ep else 4
             sel.ParagraphFormat.Alignment = 0
         except Exception:
             pass

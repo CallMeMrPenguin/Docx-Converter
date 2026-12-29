@@ -314,7 +314,7 @@ class ULNWordRenderer(RendererBlocksMixin):
             b = blocks[k]
             if b.tag == "OPT":
                 return True
-            if b.tag in ("H1", "H2", "H3", "H4", "H5", "H6", "BOX", "TABLE", "PIC_GRID"):
+            if b.tag in ("H1", "H2", "H3", "H4", "H5", "H6", "BOX", "FORMULA", "WORDBANK", "TABLE", "PIC_GRID") or b.tag.startswith("BOX:"):
                 break
             if b.tag == "P0":
                 pref, delim, q_num, _ = extract_question_prefix_and_body(b.content)
@@ -402,7 +402,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 continue
 
             consume_pb = bool(getattr(self, "_pending_page_break", False))
-            if consume_pb and tag in ("TABLE", "BOX", "PIC", "PIC_GRID", "OPT") or (consume_pb and tag.startswith("TAB")):
+            if consume_pb and (tag in ("TABLE", "BOX", "FORMULA", "WORDBANK", "PIC", "PIC_GRID", "OPT") or tag.startswith("BOX:") or tag.startswith("TAB")):
                 pb_xml = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>'
                 if not (hasattr(sel, "append_block_xml") and sel.append_block_xml(pb_xml)):
                     try:
@@ -590,12 +590,26 @@ class ULNWordRenderer(RendererBlocksMixin):
                     self.is_first_question_in_num_block = True
 
                 has_next_opt = self.is_in_multiple_choice_question(blocks, idx_block)
-                has_next_box = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag == "BOX")
-                has_next_table = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag == "TABLE")
+                nxt_tag = blocks[idx_block + 1].tag.upper() if idx_block + 1 < len(blocks) else ""
+                has_next_box = nxt_tag in ("BOX", "FORMULA", "WORDBANK") or nxt_tag.startswith("BOX:")
+                has_next_table = (nxt_tag == "TABLE")
                 has_next_bullet = (
                     idx_block + 1 < len(blocks)
                     and blocks[idx_block + 1].tag in ("P1", "P2")
-                    and bool(re.match(r'^\s*(?:-|\+\)?)\s+', blocks[idx_block + 1].content or ""))
+                    and bool(re.match(r'^\s*(?:-|\+\)?|›|→)\s+', blocks[idx_block + 1].content or ""))
+                )
+                has_next_p1_trans = (
+                    idx_block + 1 < len(blocks)
+                    and blocks[idx_block + 1].tag == "P1"
+                    and bool(re.match(r'^\s*\*?\(', blocks[idx_block + 1].content or ""))
+                )
+                has_next_indented_child = (
+                    idx_block + 1 < len(blocks)
+                    and blocks[idx_block + 1].tag == "P1"
+                    and (
+                        has_next_p1_trans
+                        or bool(re.match(r'^\s*(?:\*{2,3}[^*]+?\*{2,3})\s*$', (block.content or "").strip()))
+                    )
                 )
                 has_next_dlg = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag in ["P1", "P0"] and bool(re.search(r'^\s*(?:(?:\*\*|\*|\[)?(?:Speaker\s+[A-Za-z0-9]+|[A-Za-z0-9_]+)\s*:(?:\*\*|\*|\])?)\s*', blocks[idx_block + 1].content, re.IGNORECASE)))
                 has_next_rewrite_blank = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag in ["P1", "P2"] and (
@@ -611,16 +625,16 @@ class ULNWordRenderer(RendererBlocksMixin):
                     sel.ParagraphFormat.LineSpacing = self.font_size * 1.16
                     sel.ParagraphFormat.KeepWithNext = bool(is_numbered_q and (has_next_opt or has_next_dlg or has_next_rewrite_blank))
                 elif is_ins_block or (is_numbered_q and (has_next_opt or has_next_dlg or has_next_rewrite_blank)) or has_next_box:
-                    sel.ParagraphFormat.SpaceBefore = (6 if self.compact else 14) if self.last_rendered_tag == "BOX" else ((4 if self.compact else 8) if is_ins_block else (2 if self.compact else 6))
+                    sel.ParagraphFormat.SpaceBefore = (3 if self.compact else 10) if self.last_rendered_tag == "BOX" else ((4 if self.compact else 8) if is_ins_block else (2 if self.compact else 4))
                     sel.ParagraphFormat.SpaceAfter = (2 if self.compact else 4) if is_ins_block else (1 if self.compact else 2)
                     sel.ParagraphFormat.KeepWithNext = True
-                elif has_next_bullet or has_next_table:
+                elif has_next_bullet or has_next_table or has_next_indented_child:
                     is_bold_num_lead = bool(re.match(r'^\s*\*\*\d+\.\s+', block.content or ""))
-                    sel.ParagraphFormat.SpaceBefore = (2 if is_bold_num_lead else 1) if self.compact else (4 if is_bold_num_lead else 2)
-                    sel.ParagraphFormat.SpaceAfter = 1 if self.compact else 2
+                    sel.ParagraphFormat.SpaceBefore = (2.5 if is_bold_num_lead else 1.5) if self.compact else (4 if is_bold_num_lead else 2.5)
+                    sel.ParagraphFormat.SpaceAfter = 0 if has_next_p1_trans else (1 if self.compact else 2)
                     sel.ParagraphFormat.KeepWithNext = True
                 else:
-                    sel.ParagraphFormat.SpaceBefore = 4 if self.compact else 6
+                    sel.ParagraphFormat.SpaceBefore = (2 if self.compact else 4) if self.last_rendered_tag == "BOX" else (3 if self.compact else 6)
                     sel.ParagraphFormat.SpaceAfter = 2 if self.compact else 4
                     sel.ParagraphFormat.KeepWithNext = False
                 if self.compact and not getattr(self, "is_inside_num_container", False):
@@ -900,12 +914,33 @@ class ULNWordRenderer(RendererBlocksMixin):
                 pref, delim, q_num, content_to_render = extract_question_prefix_and_body(block.content)
                 is_dlg_speaker = bool(re.match(r'^\s*(?:(?:\*\*|\*|\[)?(?:Speaker\s+[A-Za-z0-9]+|[A-Za-z0-9_]+)\s*:(?:\*\*|\*|\])?)\s*', content_to_render, re.IGNORECASE))
                 is_dash_bullet = (q_num is None) and bool(re.match(r'^-\s+', content_to_render.lstrip()))
-                is_plus_bullet = (q_num is None) and bool(re.match(r'^\+\)?\s+', content_to_render.lstrip()))
-                has_next_plus = (
+                is_sub_bullet = (q_num is None) and bool(re.match(r'^(?:\+\)?|›|→)\s+', content_to_render.lstrip()))
+                has_next_sub_bullet = (
                     is_dash_bullet
                     and idx_block + 1 < len(blocks)
                     and blocks[idx_block + 1].tag == "P2"
-                    and bool(re.match(r'^\s*\+\)?\s+', blocks[idx_block + 1].content or ""))
+                    and bool(re.match(r'^\s*(?:\+\)?|›|→)\s+', blocks[idx_block + 1].content or ""))
+                )
+                has_next_p2_cont = (
+                    tag == "P1"
+                    and idx_block + 1 < len(blocks)
+                    and blocks[idx_block + 1].tag == "P2"
+                    and not bool(re.match(r'^\s*(?:-|\+\)?|›|→)\s+', blocks[idx_block + 1].content or ""))
+                )
+                is_p1_trans_cont = (
+                    tag == "P1"
+                    and not is_dash_bullet
+                    and not is_sub_bullet
+                    and bool(re.match(r'^\s*\*?\(', content_to_render))
+                    and idx_block > 0
+                    and blocks[idx_block - 1].tag in ("P0", "P")
+                )
+                is_p2_cont = (
+                    tag == "P2"
+                    and not is_dash_bullet
+                    and not is_sub_bullet
+                    and idx_block > 0
+                    and blocks[idx_block - 1].tag == "P1"
                 )
 
                 if q_num is not None:
@@ -935,25 +970,34 @@ class ULNWordRenderer(RendererBlocksMixin):
                     sel.ParagraphFormat.SpaceBefore = 1
                     sel.ParagraphFormat.SpaceAfter = 2 if has_next_dlg else 6
                     sel.ParagraphFormat.KeepWithNext = has_next_dlg
-                elif is_dash_bullet or is_plus_bullet:
+                elif is_dash_bullet or is_sub_bullet:
                     if self.last_rendered_tag == "BOX":
-                        sel.ParagraphFormat.SpaceBefore = 4 if self.compact else 8
+                        sel.ParagraphFormat.SpaceBefore = 2.5 if self.compact else 6
                     elif is_dash_bullet:
                         sel.ParagraphFormat.SpaceBefore = 1.0 if self.compact else 1.5
                     else:
                         sel.ParagraphFormat.SpaceBefore = 0.5
-                    sel.ParagraphFormat.SpaceAfter = 0.5 if self.compact else 1.0
-                    sel.ParagraphFormat.KeepWithNext = has_next_plus
+                    sel.ParagraphFormat.SpaceAfter = 0 if has_next_p2_cont else (1.0 if self.compact else 1.5)
+                    sel.ParagraphFormat.KeepWithNext = bool(has_next_sub_bullet or has_next_p2_cont)
                     if self.compact:
                         try:
                             sel.ParagraphFormat.LineSpacingRule = 0  # wdLineSpaceSingle (1.0)
                         except Exception:
                             pass
-                else:
-                    space_before_p1 = (6 if self.compact else 14) if (self.last_rendered_tag == "BOX") else ((2 if self.compact else 4) if tag == "P1" else (1.5 if self.compact else 3))
-                    sel.ParagraphFormat.SpaceBefore = space_before_p1
-                    sel.ParagraphFormat.SpaceAfter = 1.5 if self.compact else 3
+                elif is_p2_cont or is_p1_trans_cont:
+                    sel.ParagraphFormat.SpaceBefore = 0
+                    sel.ParagraphFormat.SpaceAfter = 1.5 if self.compact else 2.5
                     sel.ParagraphFormat.KeepWithNext = False
+                    if self.compact:
+                        try:
+                            sel.ParagraphFormat.LineSpacingRule = 0
+                        except Exception:
+                            pass
+                else:
+                    space_before_p1 = (3 if self.compact else 8) if (self.last_rendered_tag == "BOX") else ((1.5 if self.compact else 3) if tag == "P1" else (1.0 if self.compact else 2))
+                    sel.ParagraphFormat.SpaceBefore = space_before_p1
+                    sel.ParagraphFormat.SpaceAfter = 0 if has_next_p2_cont else (1.5 if self.compact else 2.5)
+                    sel.ParagraphFormat.KeepWithNext = bool(has_next_p2_cont)
 
                 p1_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
                 if p1_align in (1, 2):
@@ -1099,12 +1143,14 @@ class ULNWordRenderer(RendererBlocksMixin):
                                     sel.TypeText("\t")
                             sel.ParagraphFormat.TabStops.ClearAll()
                         else:
-                            if is_plus_bullet and p1_align not in (1, 2):
+                            if is_sub_bullet and p1_align not in (1, 2):
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(1.5)
                                 sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.5)
+                                content_to_render = re.sub(r'^(\s*(?:\+\)?|›|→)\s+)', r'\1\t', content_to_render, count=1)
                             elif is_dash_bullet and p1_align not in (1, 2):
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(1.0)
                                 sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.5)
+                                content_to_render = re.sub(r'^(\s*-\s+)', r'\1\t', content_to_render, count=1)
                             else:
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
                                 sel.ParagraphFormat.FirstLineIndent = 0
@@ -1156,7 +1202,7 @@ class ULNWordRenderer(RendererBlocksMixin):
             elif tag == "PIC_GRID":
                 self.render_pic_grid(sel, doc, block.children, printable_width_cm)
 
-            elif tag == "BOX":
+            elif tag == "BOX" or tag.startswith("BOX:") or tag in ("WORDBANK", "FORMULA") or tag.startswith("FORMULA:"):
                 self.render_box_shape(sel, doc, word, block, printable_width_cm, idx_block=idx_block, blocks=blocks)
 
             elif tag == "NUM":

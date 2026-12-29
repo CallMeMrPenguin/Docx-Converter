@@ -127,13 +127,21 @@ All headings automatically have `KeepWithNext = True` in MS Word so they never g
     [TR] ______ | ______
     [/TABLE]
 
-- [BOX] ... [/BOX] : Framing container for Grammar Formulas, Rule Callouts, Notes, or FRAMED Word Banks.
-  - STRICT PROHIBITION FOR READING PASSAGES: NEVER use [BOX] for reading passages, short/long reading texts, stories, articles, or comprehension passages, even if the source document displays them with a frame or box around them! All reading passages MUST be tagged as [QUOTE] ... [/QUOTE].
-  - Use [BOX] ONLY for Grammar Formulas, Rule Callouts, Notes, or Framed Word Banks.
-  - For Grammar Formulas & Rules: Put the full formula / rule sentence directly inside without pipes. It will be rendered as a centered, continuous single-line (or multi-line) rounded framed box.
-    - Example: `[BOX] Từ phủ định / Cụm từ phủ định + Trợ động từ / To be / Modal Verb + S + V (nguyên thể) [/BOX]`
-    - Example: `[BOX] S + have/has + V3/ed + ... [/BOX]`
-  - For Framed Word Banks: Separate vocabulary items using pipes `|`. The compiler will auto-calculate columns into a balanced framed word bank.
+- [FORMULA] ... [/FORMULA] (alias `[BOX: formula] ... [/BOX]`) : MANDATORY container for Grammar Formulas & Structural Patterns.
+  - Renders as a **4-rounded-corner box, horizontally centered on the page**, tightly fitted to content width (not stretched full-width), preserving rich inline styling (`**bold**`, `*italic*`, `[word]{b,u}`).
+  - Multi-line formula blocks starting with `(+)` / `(-)` / `(?)` or bold labels ending with `:` automatically align all formula expressions on a clean vertical tab stop.
+  - Keep formula lines pure and concise — NEVER cram long explanations or subject-verb lists onto a formula line (place any brief note on a separate line below the box only when truly needed).
+  - Example:
+    [FORMULA]
+    **(+):** S + was / were + ...
+    **(-):** S + wasn't / weren't + ...
+    **(?):** Was / Were + S + ...?
+    [/FORMULA]
+
+- [BOX] ... [/BOX] : Framing container for Single-Line Formulas, Rule Callouts, or FRAMED Word Banks.
+  - STRICT PROHIBITION FOR READING PASSAGES & EXAMPLES: NEVER use `[BOX]` for reading passages (use `[QUOTE]`) and NEVER put `Ví dụ:` examples inside a `[BOX]`!
+  - Single-line `[BOX]` renders as a centered 4-rounded-corner box; multi-line `[BOX]` with rich prose renders as a full-width callout frame (for grammar formulas always prefer `[FORMULA] ... [/FORMULA]`).
+  - For Framed Word Banks: Separate vocabulary items using pipes `|`. The compiler auto-calculates balanced columns inside a rounded Word Bank box.
     - Example: `[BOX] photosynthesis | chlorophyll | sunlight [/BOX]`
 
 - [QUOTE] ... [/QUOTE] : Container for reading passages, stories, articles, emails, or comprehension texts.
@@ -393,22 +401,31 @@ J. READING PASSAGES, STORIES & COMPREHENSION TEXTS (STRICT QUOTE MANDATE):
      [OPT] By expanding knowledge. | By making people sleepy. | By reducing memory. | By creating stress. [/OPT]
      [/NUM]
 
-K. GRAMMAR HANDOUTS, BULLET LISTS & CLEAN TEXT STANDARDS:
-   - STANDARD BULLET SYMBOLS (`-` AND `+` ONLY):
-     - Level-1 bullets MUST use `[P1] - ...` (hyphen + space).
-     - Level-2 sub-bullets MUST use `[P2] + ...` (plus + space).
-     - NEVER output bullet dots (`•`, `◦`, `▪`, `●`) or Markdown `* ` bullets anywhere, including inside `[BOX]` callouts.
-     - The compiler automatically renders clean hanging indents and `KeepWithNext` between intro `[P0]`, level-1 `- ` category lines, and level-2 `+ ` sub-items, plus inside multi-line `[BOX]` callouts.
+K. GRAMMAR HANDOUTS, FORMULAS, EXAMPLES, BULLETS & TRANSLATIONS:
+   - CLEAN FLATTENED HIERARCHY & BULLETS (`-` AND `›`, AVOID `+`):
+     - Promote section labels (`**Công thức:**`, `**Cách dùng:**`, `**Dấu hiệu nhận biết:**`, `**Quy tắc:**`) to clean flush-left bold `[P0]` lines so content items sit cleanly at Level 1 (`[P1] - ...`).
+     - When a genuine Level-2 sub-bullet is needed under `- `, use clean **`› `** (`[P2] › ...`) instead of `+ ` (avoid `+ ` because it clashes visually with grammar `+` and `(+)`).
+     - NEVER output bullet dots (`•`, `◦`, `▪`, `●`) or Markdown `* ` bullets anywhere.
+   - FORMULA BOXES (4 ROUNDED CORNERS, CENTERED):
+     - Always present grammar formulas inside `[FORMULA] ... [/FORMULA]` (centered 4-rounded-corner box, tight width, aligned `(+)`/`(-)`/`(?)` rows, zero crammed inline explanations).
+   - EXAMPLES (STRICT CONSISTENCY — NO BOX):
+     - Always format `***Ví dụ:***` in **bold italic** and example content in ***italic*** (target grammar words in `[word]{b,i,u}`), with **NO `[BOX]`**, consistent across the entire document.
+   - SMART TRANSLATION LINE PLACEMENT (1-LINE FIT TEST):
+     - Keep `(Vietnamese)` inline ONLY when the full English + Vietnamese line comfortably fits on ONE single line with zero wrapping (`<= ~78 chars` at `11pt`).
+     - Whenever English + Vietnamese would wrap onto a second line anyway, put the Vietnamese translation cleanly on the very next flush-aligned line (`[P2] *(...)*` under `[P1] - ...`, or `[P1] *(...)*` under `[P0]`).
      - Example:
-       [H3] **1. Giới từ AT**
-       [P0] Dùng cho **thời điểm chính xác** hoặc dịp lễ ngắn ngày.
-       [P1] - **Giờ giấc cụ thể:**
-       [P2] + *at 6 o'clock* (lúc 6 giờ)
-       [P2] + *at 7:30 a.m.* (lúc 7 giờ 30 sáng)
-       [BOX]
-       **Ví dụ:**
-       - School starts [at]{b,u} 7:30 a.m. *(Trường bắt đầu lúc 7 giờ 30 sáng.)*
-       [/BOX]
+       [H3] **1. Thì Quá khứ đơn (Past Simple)**
+       [P0] **Công thức với động từ To be:**
+       [FORMULA]
+       **(+):** S + was / were + ...
+       **(-):** S + wasn't / weren't + ...
+       **(?):** Was / Were + S + ...?
+       [/FORMULA]
+       [P0] **Cách dùng:**
+       [P1] - Hành động đã xảy ra và kết thúc tại thời điểm xác định trong quá khứ.
+       [P0] ***Ví dụ:***
+       [P1] - *We* [visited]{b,i,u} *Da Nang last summer.*
+       [P2] *(Chúng tôi đã đi thăm Đà Nẵng mùa hè năm ngoái.)*
    - CLEAN SYMBOLS & NO EXTRANEOUS TAGS:
      - Strictly NO emojis unless explicitly present in raw source text.
      - NO em-dashes or en-dashes in output text; use standard hyphen `-`.

@@ -502,8 +502,19 @@ def build_roundrect_box_para_xml(
     word_wrap: bool = True,
     keep_with_next: bool = False,
     shape_id: int = 1,
+    lines_spans: Optional[List[List[InlineSpan]]] = None,
+    default_bold: bool = True,
+    pad_v_pt: float = 0.0,
+    space_before_pt: float = 14.0,
+    space_after_pt: float = 14.0,
+    stroke_pt: float = 1.0,
+    fill_hex: str = "",
+    corner_radius_pt: Optional[float] = None,
+    inner_line_gap_dxa: int = 0,
+    instruction_color_bgr: Optional[int] = None,
+    question_color_bgr: Optional[int] = None,
 ) -> str:
-    """Builds a centered paragraph holding an inline rounded-rectangle Word shape matching
+    """Builds a centered paragraph holding an inline 4-rounded-corner Word shape matching
     BoxesRendererMixin's doc.Shapes.AddShape(5, ...).ConvertToInlineShape() with 0 COM calls."""
     tabs_xml = ""
     if tab_stops_pt and len(tab_stops_pt) > 1:
@@ -513,28 +524,53 @@ def build_roundrect_box_para_xml(
         )
         tabs_xml = f'<w:tabs>{t_items}</w:tabs>'
     jc_inner = '<w:jc w:val="center"/>' if center_lines else ''
+    line_rule_val = 264 if inner_line_gap_dxa > 0 else 240
     inner_ps = []
-    for lt in lines_text:
-        run_xml = make_run_xml(lt, font_name, font_size_pt, bold=True, color_hex="000000")
-        inner_ps.append(
-            f'<w:p><w:pPr>{tabs_xml}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>{jc_inner}</w:pPr>{run_xml}</w:p>'
-        )
-    render_h_pt = box_height_pt + (3.0 if len(lines_text) >= 3 else 1.0)
+    if lines_spans is not None:
+        for sp_list in lines_spans:
+            runs_xml = spans_to_runs_xml(
+                sp_list,
+                font_name=font_name,
+                font_size_pt=font_size_pt,
+                default_bold=default_bold,
+                instruction_color_bgr=instruction_color_bgr,
+                question_color_bgr=question_color_bgr,
+            )
+            inner_ps.append(
+                f'<w:p><w:pPr>{tabs_xml}<w:spacing w:before="{inner_line_gap_dxa}" w:after="{inner_line_gap_dxa}" w:line="{line_rule_val}" w:lineRule="auto"/>{jc_inner}</w:pPr>{runs_xml}</w:p>'
+            )
+    else:
+        for lt in lines_text:
+            run_xml = make_run_xml(lt, font_name, font_size_pt, bold=default_bold, color_hex="000000")
+            inner_ps.append(
+                f'<w:p><w:pPr>{tabs_xml}<w:spacing w:before="{inner_line_gap_dxa}" w:after="{inner_line_gap_dxa}" w:line="{line_rule_val}" w:lineRule="auto"/>{jc_inner}</w:pPr>{run_xml}</w:p>'
+            )
+    num_l = len(lines_spans) if lines_spans is not None else len(lines_text)
+    render_h_pt = box_height_pt + (2.0 if num_l >= 3 else 1.0)
     wrap_style = "square" if word_wrap else "none"
     kwn = '<w:keepNext/>' if keep_with_next else ''
-    # arcsize="10923f" matches Word default AddShape(msoShapeRoundedRectangle=5) corner radius (1/6)
+    if corner_radius_pt is not None and corner_radius_pt > 0:
+        min_dim = max(12.0, min(box_width_pt, render_h_pt))
+        arc_frac = min(0.28, max(0.08, corner_radius_pt / min_dim))
+        arcsize_attr = f'{int(round(arc_frac * 65536))}f'
+    else:
+        arcsize_attr = "10923f"
+    clean_fill = _clean_fill_hex(fill_hex)
+    fill_attr = f'filled="t" fillcolor="#{clean_fill}"' if clean_fill else 'filled="f"'
+    sb_dxa = pt_to_dxa(space_before_pt)
+    sa_dxa = pt_to_dxa(space_after_pt)
     pict_xml = (
         '<w:r><w:pict>'
         f'<v:roundrect id="ULN_RoundBox_{shape_id}" '
         f'style="width:{box_width_pt:.2f}pt;height:{render_h_pt:.2f}pt;visibility:visible;'
         f'mso-wrap-style:{wrap_style};v-text-anchor:middle" '
-        'arcsize="10923f" filled="f" stroked="t" strokecolor="#000000" strokeweight="1pt">'
-        f'<v:textbox style="mso-fit-shape-to-text:f" inset="{pad_left_pt:.2f}pt,0pt,{pad_right_pt:.2f}pt,0pt">'
+        f'arcsize="{arcsize_attr}" {fill_attr} stroked="t" strokecolor="#000000" strokeweight="{stroke_pt:.2f}pt">'
+        f'<v:textbox style="mso-fit-shape-to-text:f" inset="{pad_left_pt:.2f}pt,{pad_v_pt:.2f}pt,{pad_right_pt:.2f}pt,{pad_v_pt:.2f}pt">'
         f'<w:txbxContent>{"".join(inner_ps)}</w:txbxContent>'
         '</v:textbox></v:roundrect>'
         '</w:pict></w:r>'
     )
     return (
-        f'<w:p><w:pPr>{kwn}<w:spacing w:before="280" w:after="280"/><w:jc w:val="center"/></w:pPr>'
+        f'<w:p><w:pPr>{kwn}<w:spacing w:before="{sb_dxa}" w:after="{sa_dxa}"/><w:jc w:val="center"/></w:pPr>'
         f'{pict_xml}</w:p>'
     )

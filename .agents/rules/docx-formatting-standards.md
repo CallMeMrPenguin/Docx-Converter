@@ -23,20 +23,24 @@ description: Typography, bullet symbols, emphasis, character hygiene, and clean-
 - **Official Department of Education section & exercise naming:** Strictly follow official Department of Education / MOET section headers and exercise instructions (e.g., `I. LISTENING`, `II. LANGUAGE`, `III. READING`, `IV. WRITING` + verbatim `Sở GD&ĐT` instructions) — never invent long composite section headings like `B. LANGUAGE, READING & WRITING`.
 - **No borderless tables (`[TABLE: borderless]` is forbidden).** Use native paragraph tab stops (`[TAB2]`, `[TAB3]`, `[TAB4]`) for side-by-side layouts and reserve `[TABLE] ... [/TABLE]` strictly for visible bordered grid tables.
 - Reading passages, articles, stories, emails, and dialogues with narrative text must always use `[QUOTE] ... [/QUOTE]`, never `[BOX]`.
-- Use `[BOX] ... [/BOX]` only for grammar formulas, rule callouts, example blocks, or framed word banks.
+- **Formula boxes (`[FORMULA] ... [/FORMULA]`):** Present all grammar/structural formulas inside a **4-rounded-corner box aligned center page** (`[FORMULA] ... [/FORMULA]`, tight content width, tab-aligned `(+)`/`(-)`/`(?)` rows). Never cram long prose explanations or subject-verb lists onto a formula line; keep formulas pure and concise, placing any brief necessary note on a separate line below the box.
+- Use `[BOX] ... [/BOX]` only for standalone rule callouts or framed word banks — **never** wrap `Ví dụ:` examples inside `[BOX]`.
+- **Examples (`***Ví dụ:***`, NO box, 100% consistent):** Always format the label `***Ví dụ:***` in **bold italic** and the example content in ***italic*** (highlighting target grammar words with `[word]{b,i,u}`), with **no box**, uniformly across every section of the document.
+- **Smart translation line placement:** Place `(Vietnamese)` inline ONLY when the full English + Vietnamese pair fits cleanly on ONE single line without wrapping (`<= ~78 chars` at `11pt`). Whenever an inline translation would wrap onto a second line anyway, put it cleanly on the very next flush-aligned line (`[P2] *(...)*` under `[P1] - ...`, or `[P1] *(...)*` under `[P0]`).
 - Use standalone `[PAGE_BREAK]` (aliases `[PAGEBREAK]`, `[PB]`) on its own line when a section must start at the top of a new page without adding blank paragraphs.
 - `[H1]` and `[H2]` preserve standalone IPA slash tokens (e.g., `/æ/`, `/ɑː/`, `/e/`, `/h/`, `/r/`) automatically. `[H3]` applies Vietnamese sentence case when diacritics are present and preserves intentional ALL-CAPS tokens (e.g., `AT`, `ON`, `IN`, `KHÔNG`, `IELTS`, `THCS`).
 
 ## Bullets & Nesting
-- Use literal **`- `** for level-1 bullets (`[P1] - ...`) and literal **`+ `** for level-2 sub-bullets (`[P2] + ...`), both in body text and inside multi-line `[BOX]` callouts.
+- **Prefer a clean flattened hierarchy:** Promote sub-section labels (`**Công thức:**`, `**Cách dùng:**`, `**Dấu hiệu nhận biết:**`, `**Lưu ý:**`) to flush-left bold `[P0]` lines so content items sit cleanly at Level 1 using literal **`- `** (`[P1] - ...`).
+- When a genuine Level-2 sub-bullet is needed, use clean editorial **`› `** (`[P2] › ...`) instead of `+ ` (avoid `+ ` because it clashes visually with grammar `+` and `(+)`).
 - Never use bullet dot characters (`•`, `◦`, `▪`, `●`, `○`) or Word native `<w:numPr>` auto-bullets for bullet lists.
 - Never use Markdown `* ` list bullets in ULN output.
 
 ## Emphasis & Highlighting
 - When the user asks to "highlight" text in a document, **bold** it (`**text**` or `[text]{hl}`). Do not apply yellow background highlight (`{bg:yellow}`) unless explicitly requested.
-- Format target synonym/antonym vocabulary words (in reading passages and stems) and target grammar focus words in example boxes as **bold + underlined** (`[word]{b,u}`).
+- Format target synonym/antonym vocabulary words (in reading passages and stems) as **bold + underlined** (`[word]{b,u}`), and target grammar focus words inside italic `Ví dụ:` sentences as **bold + italic + underlined** (`[word]{b,i,u}`).
 - Format pronoun reference targets inside reading passages as **bold** (`**they**`).
-- Close `*...*` cleanly around nested `[word]{b,u}` or `**word**` spans so no stray literal `*` leaks into DOCX output (e.g., `*There is a book* [on]{b,u} *the desk.*`).
+- Close `*...*` cleanly around nested `[word]{b,i,u}` / `[word]{b,u}` or `**word**` spans so no stray literal `*` leaks into DOCX output (e.g., `*There is a book* [on]{b,i,u} *the desk.*`).
 
 ## Character & Text Hygiene
 - No emojis unless verbatim in the raw source text.
