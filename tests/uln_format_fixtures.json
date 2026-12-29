@@ -981,12 +981,13 @@
       "renderer_targets": ["core/parser.py", "renderers/exercises/boxes.py", "renderers/common/ooxml_builder.py", "renderers/base.py"],
       "image_slots": 0,
       "uln_lines": [
+        "[H2] **PHẦN 1: HỆ THỐNG CÁC THÌ CƠ BẢN**",
         "[H3] **1. Thì Quá khứ đơn (Past Simple)**",
-        "[P0] **Công thức với động từ To be:**",
+        "[P0] **Công thức với động từ thường:**",
         "[FORMULA]",
-        "**(+):** S + was / were + ...",
-        "**(-):** S + wasn't / weren't + ...",
-        "**(?):** Was / Were + S + ...?",
+        "**(+):** S + V[2/ed]{sub}",
+        "**(-):** S + didn't + V[inf]{sub}",
+        "**(?):** Did + S + V[inf]{sub}?",
         "[/FORMULA]",
         "[P0] **Phối hợp thì:**",
         "[FORMULA] **Quá khứ tiếp diễn** + *when* + **Quá khứ đơn** [/FORMULA]",
@@ -998,12 +999,13 @@
         "[P2] *(Chúng tôi đã đi thăm Đà Nẵng cùng ông bà mùa hè năm ngoái.)*"
       ],
       "expected": {
-        "parsed_top_tags": ["H3", "P0", "FORMULA", "P0", "FORMULA", "P0", "P1", "P2", "P0", "P1", "P2"],
+        "parsed_top_tags": ["H2", "H3", "P0", "FORMULA", "P0", "FORMULA", "P0", "P1", "P2", "P0", "P1", "P2"],
         "docx_tables": 0,
         "expected_shapes_min": 2,
         "expected_substrings": [
           "(+):",
-          "S + was / were + ...",
+          "V2/ed",
+          "Vinf",
           "Quá khứ tiếp diễn",
           "Ví dụ:",
           "visited"

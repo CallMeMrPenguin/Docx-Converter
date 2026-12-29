@@ -97,6 +97,8 @@ def parse_inline_spans(
             i_flag = default_italic
             underline = False
             uppercase = False
+            subscript = False
+            superscript = False
             color = None
             bg_color = None
 
@@ -111,6 +113,10 @@ def parse_inline_spans(
                     b_flag = True
                 elif mod in ['i', 'italic']:
                     i_flag = True
+                elif mod in ['sub', 'subscript']:
+                    subscript = True
+                elif mod in ['sup', 'superscript']:
+                    superscript = True
                 elif mod.startswith('color:'):
                     color = mod.split(':', 1)[1].strip()
                 elif mod.startswith('bg:'):
@@ -126,6 +132,8 @@ def parse_inline_spans(
                 italic=i_flag,
                 underline=underline,
                 uppercase=uppercase,
+                subscript=subscript,
+                superscript=superscript,
                 color=color,
                 bg_color=bg_color,
                 is_instruction=default_instruction

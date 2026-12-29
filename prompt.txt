@@ -177,6 +177,8 @@ Apply these syntax rules directly inside strings:
 - [text]{u}         -> Underlined text (ONLY wrap the exact underlined target letters/words, e.g. `[e]{u}xciting`, `[ch]{u}ildren`)
   - FAINT / BLURRY UNDERLINE INFERENCE MANDATE: If the underline in the source image is faint, blurry, broken, or low-contrast, the AI is explicitly authorized and required to determine and apply the best underlined position based on the linguistic context and phonetic/grammar target of the question (e.g. target sounds like `[ea]{u}`, `[ed]{u}`, `[ch]{u}`, `[th]{u}`, `[s]{u}`, `[es]{u}`, or specific tested grammar components). NEVER drop or omit the underline just because the scan is blurry.
 - [text]{u,b}       -> Underlined + Bold text
+- [text]{sub}       -> Subscript text (use for verb markers inside grammar formulas: `V[inf]{sub}`, `V[s/es]{sub}`, `V[ing]{sub}`, `V[2/ed]{sub}`, `V[3/ed]{sub}`)
+- [text]{sup}       -> Superscript text (e.g. `2[nd]{sup}`, `10[2]{sup}`)
 - [text]{upper}     -> Uppercase / Small Caps formatting
 - [text]{color:NAME}-> Text color (e.g., [red]{color:red}, [#FF0000]{color:#FF0000})
 - [text]{bg:NAME}   -> Background highlight / Fill color (e.g., [key word]{bg:yellow})

@@ -367,7 +367,7 @@ class BoxesRendererMixin:
             else:
                 box_height_pt = (num_lines * (font_size * 1.25)) + (font_size * 0.40) + 2.0
 
-            sp_before = 3.0 if (is_compact or is_explicit_formula) else 8.0
+            sp_before = 8.0 if is_explicit_formula else (4.0 if is_compact else 8.0)
             sp_after = 0.0 if is_explicit_formula else (2.0 if is_compact else 6.0)
             stroke_w = 0.85 if is_explicit_formula else 1.0
             corner_r = 5.5 if is_explicit_formula else None
@@ -461,6 +461,11 @@ class BoxesRendererMixin:
                             raw_sel.Font.Bold = 1 if (sp.bold or default_bold_formula) else 0
                             raw_sel.Font.Italic = 1 if sp.italic else 0
                             raw_sel.Font.Underline = 1 if sp.underline else 0
+                            try:
+                                raw_sel.Font.Subscript = 1 if getattr(sp, "subscript", False) else 0
+                                raw_sel.Font.Superscript = 1 if getattr(sp, "superscript", False) else 0
+                            except Exception:
+                                pass
                             raw_sel.Font.Color = parse_color_to_rgb_int(sp.color) if sp.color else 0
                             raw_sel.TypeText(sp.text)
                         if l_i < len(lines_spans) - 1:

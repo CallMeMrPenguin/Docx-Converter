@@ -20,11 +20,11 @@ from renderers.common.ooxml_builder import (
     make_run_xml, pt_to_dxa, wrap_flat_opc, _bgr_int_to_hex, _hl_name,
 )
 
-_BOOL_FONT_PROPS = frozenset({"Bold", "Italic", "Underline"})
+_BOOL_FONT_PROPS = frozenset({"Bold", "Italic", "Underline", "Subscript", "Superscript"})
 _FLOAT_FONT_PROPS = frozenset({"Size"})
 _TRACKED_FONT_PROPS = frozenset({
     "Name", "NameAscii", "NameOther", "NameBi",
-    "Size", "Bold", "Italic", "Underline", "Color",
+    "Size", "Bold", "Italic", "Underline", "Subscript", "Superscript", "Color",
 })
 
 _BOOL_PF_PROPS = frozenset({"KeepTogether", "KeepWithNext", "PageBreakBefore"})
@@ -317,7 +317,8 @@ class FastFontProxy:
         object.__setattr__(self, "_cache", {})
         object.__setattr__(self, "_vstate", {
             "Name": def_name, "Size": round(float(def_size), 2),
-            "Bold": 0, "Italic": 0, "Underline": 0, "Color": 0, "Highlight": None,
+            "Bold": 0, "Italic": 0, "Underline": 0, "Subscript": 0, "Superscript": 0,
+            "Color": 0, "Highlight": None,
         })
 
     def invalidate_com(self):
@@ -330,6 +331,8 @@ class FastFontProxy:
         vs["Bold"] = 0
         vs["Italic"] = 0
         vs["Underline"] = 0
+        vs["Subscript"] = 0
+        vs["Superscript"] = 0
         vs["Color"] = 0
         vs["Highlight"] = None
 
@@ -528,12 +531,12 @@ class FastSelectionProxy:
             if txt:
                 self._raw.TypeText(txt)
 
-    def _replay_runs_to_com(self, runs: List[Tuple[str, str, float, int, int, int, int, Optional[str]]]):
+    def _replay_runs_to_com(self, runs: List[Tuple[str, str, float, int, int, int, int, int, int, Optional[str]]]):
         raw = self._raw
         rf = raw.Font
         prev = None
-        for txt, fn, sz, b, it, u, col, hl in runs:
-            key = (fn, sz, b, it, u, col)
+        for txt, fn, sz, b, it, u, sub, sup, col, hl in runs:
+            key = (fn, sz, b, it, u, sub, sup, col)
             if key != prev:
                 if prev is None or prev[0] != fn:
                     rf.Name = fn
@@ -545,7 +548,11 @@ class FastSelectionProxy:
                     rf.Italic = it
                 if prev is None or prev[4] != u:
                     rf.Underline = u
-                if prev is None or prev[5] != col:
+                if prev is None or prev[5] != sub:
+                    rf.Subscript = sub
+                if prev is None or prev[6] != sup:
+                    rf.Superscript = sup
+                if prev is None or prev[7] != col:
                     rf.Color = col
                 prev = key
             raw.TypeText(txt)
@@ -610,6 +617,8 @@ class FastSelectionProxy:
                 vs["Bold"],
                 vs["Italic"],
                 vs["Underline"],
+                vs["Subscript"],
+                vs["Superscript"],
                 vs["Color"],
                 vs["Highlight"],
             )
@@ -649,8 +658,9 @@ class FastSelectionProxy:
                     txt, fn, sz,
                     bold=bool(b), italic=bool(it), underline=bool(u),
                     color_hex=_bgr_int_to_hex(col), highlight=hl,
+                    subscript=bool(sub), superscript=bool(sup),
                 )
-                for txt, fn, sz, b, it, u, col, hl in self._cur_runs
+                for txt, fn, sz, b, it, u, sub, sup, col, hl in self._cur_runs
             )
             self._cur_runs.clear()
             self._xml_blocks.append(f'<w:p>{ppr}{runs_xml}</w:p>')

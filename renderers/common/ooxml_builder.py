@@ -103,11 +103,17 @@ def make_run_xml(
     underline: bool = False,
     color_hex: str = "000000",
     highlight: Optional[str] = None,
+    subscript: bool = False,
+    superscript: bool = False,
 ) -> str:
     if not text:
         return ""
     sz = int(round(font_size_pt * 2.0))
     fn_e = xml_esc(font_name)
+    vert_xml = (
+        '<w:vertAlign w:val="subscript"/>' if subscript
+        else ('<w:vertAlign w:val="superscript"/>' if superscript else '')
+    )
     rpr = [
         f'<w:rFonts w:ascii="{fn_e}" w:hAnsi="{fn_e}" w:cs="{fn_e}"/>',
         '<w:b/><w:bCs/>' if bold else '<w:b w:val="0"/><w:bCs w:val="0"/>',
@@ -116,6 +122,7 @@ def make_run_xml(
         f'<w:color w:val="{color_hex}"/>',
         f'<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/>',
         f'<w:highlight w:val="{highlight}"/>' if highlight else '',
+        vert_xml,
     ]
     inner = []
     segs = text.split("\t")
@@ -149,6 +156,8 @@ def spans_to_runs_xml(
         it = bool(sp.italic or default_italic)
         u = bool(sp.underline)
         up = bool(sp.uppercase or default_uppercase)
+        sub = bool(getattr(sp, "subscript", False))
+        sup = bool(getattr(sp, "superscript", False))
         if force_color_bgr is not None:
             col_hex = _bgr_int_to_hex(force_color_bgr)
         elif sp.color:
@@ -166,16 +175,16 @@ def spans_to_runs_xml(
                     continue
                 if _PAREN_NUM_PAT.match(part) or _BRACKET_NUM_PAT.match(part):
                     clean_p = re.sub(r'#|\s', '', part)
-                    out.append(make_run_xml(clean_p, font_name, font_size_pt, bold=True, italic=it, underline=u, color_hex=q_hex, highlight=hl))
+                    out.append(make_run_xml(clean_p, font_name, font_size_pt, bold=True, italic=it, underline=u, color_hex=q_hex, highlight=hl, subscript=sub, superscript=sup))
                 elif _HASH_NUM_PAT.match(part):
                     clean_n = re.sub(r'^#\s*', '', part)
-                    out.append(make_run_xml(clean_n, font_name, font_size_pt, bold=True, italic=it, underline=u, color_hex=q_hex, highlight=hl))
+                    out.append(make_run_xml(clean_n, font_name, font_size_pt, bold=True, italic=it, underline=u, color_hex=q_hex, highlight=hl, subscript=sub, superscript=sup))
                 elif _BLANK_PAT.match(part):
                     out.append(make_run_xml(blank_str, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
                 else:
-                    out.append(make_run_xml(uppercase_preserve_ipa(part) if up else part, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+                    out.append(make_run_xml(uppercase_preserve_ipa(part) if up else part, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl, subscript=sub, superscript=sup))
         else:
-            out.append(make_run_xml(uppercase_preserve_ipa(txt) if up else txt, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl))
+            out.append(make_run_xml(uppercase_preserve_ipa(txt) if up else txt, font_name, font_size_pt, bold=b, italic=it, underline=u, color_hex=col_hex, highlight=hl, subscript=sub, superscript=sup))
     return "".join(out)
 
 

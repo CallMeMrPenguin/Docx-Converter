@@ -8,6 +8,8 @@ class InlineSpan:
     italic: bool = False
     underline: bool = False
     uppercase: bool = False
+    subscript: bool = False
+    superscript: bool = False
     color: Optional[str] = None      # e.g., "red", "#FF0000"
     bg_color: Optional[str] = None   # e.g., "yellow", "#FFFF00"
     is_instruction: bool = False     # Flag for [ins]...[/ins] instruction formatting

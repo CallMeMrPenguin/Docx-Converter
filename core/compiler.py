@@ -435,7 +435,7 @@ _AUDIT_PATTERNS = {
         r"\[/?(?:H[1-6]|P[0-2]|BOX|FORMULA|WORDBANK|TABLE|TH|TR|TD|CENTER|RIGHT|LEFT|JUSTIFY|QUOTE|NUM|OPT|TAB[2-4]?|PIC_GRID|INS|PAGE_BREAK|PAGEBREAK|PB)\b[^\]]*\]",
         re.IGNORECASE,
     ),
-    "inline_braces": re.compile(r"\{(?:[biu]|hl|highlight|upper|color:[^}]+|bg:[^}]+|align:[^}]+)(?:,[a-z0-9#:-]+)*\}", re.IGNORECASE),
+    "inline_braces": re.compile(r"\{(?:[biu]|sub|sup|subscript|superscript|hl|highlight|upper|color:[^}]+|bg:[^}]+|align:[^}]+)(?:,[a-z0-9#:-]+)*\}", re.IGNORECASE),
     "asterisks": re.compile(r"\*"),
     "bullet_dots": re.compile(r"[\u2022\u25e6\u25aa\u25cf\u25cb\u2023]"),
     "em_en_dashes": re.compile(r"[\u2013\u2014]"),

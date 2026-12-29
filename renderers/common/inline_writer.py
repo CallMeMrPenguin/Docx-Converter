@@ -36,6 +36,8 @@ class InlineWriterMixin:
             is_italic = 1 if (span.italic or default_italic) else 0
             is_upper = span.uppercase or default_uppercase
             is_under = 1 if span.underline else 0
+            is_sub = 1 if getattr(span, "subscript", False) else 0
+            is_sup = 1 if getattr(span, "superscript", False) else 0
 
             # Direct minimal COM property assignment
             f.Name = font_name
@@ -49,6 +51,11 @@ class InlineWriterMixin:
             f.Bold = is_bold
             f.Italic = is_italic
             f.Underline = is_under
+            try:
+                f.Subscript = is_sub
+                f.Superscript = is_sup
+            except Exception:
+                pass
 
             if force_color is not None:
                 f.Color = force_color
@@ -130,5 +137,7 @@ class InlineWriterMixin:
 
         try:
             f.Underline = 0
+            f.Subscript = 0
+            f.Superscript = 0
         except Exception:
             pass
