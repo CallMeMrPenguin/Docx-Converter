@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-29",
+  "description": "Global Success 6 End-of-Term I (Cong van 7991) exam analysis, SGK/SBT audio corpus (26 tracks), curriculum U1-U6 map, and 10-test preparation cache.",
+  "entries": [
+    {
+      "id": "gs6_endterm_matrix_samples",
+      "file": "matrix_and_samples.md",
+      "topic": "Cong van 7991 GS6 End-of-Term I Matrix, 4p Study Outline & 4-sample (N01-N04) forensic audit",
+      "keys": [
+        "matrix",
+        "cong_van_7991",
+        "N01",
+        "N02",
+        "N03",
+        "N04",
+        "flaws",
+        "ielts_2.4"
+      ],
+      "source": "Downloads 1798461445562..1798461460810 (15 unique scans)",
+      "source_version": "2026-12-29",
+      "coverage": "4p De cuong + 4 complete sample tests (N01-N04)",
+      "method": "automated crawl + high-res scan inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 56,
+      "size_kb": 6.1
+    },
+    {
+      "id": "gs6_curriculum_u1_u6",
+      "file": "curriculum_u1_u6.md",
+      "topic": "GS6 Tap 1 (Units 1-6) verified Book Map, same-grapheme phonetics pools, grammar, signs & U7-U12 exclusion ban",
+      "keys": [
+        "units_1_6",
+        "phonetics",
+        "vocabulary",
+        "grammar",
+        "u7_u12_ban",
+        "british_english"
+      ],
+      "source": "UpKids_Materials/GS6/SGK Tap 1 Book Map + grade 6 CSVs + Cong van 7991 De cuong",
+      "source_version": "2026-12-29",
+      "coverage": "Units 1-6 complete + strict U7-U12 exclusions",
+      "method": "automated crawl + high-res scan inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 49,
+      "size_kb": 8.9
+    },
+    {
+      "id": "gs6_audio_catalog",
+      "file": "audio_catalog.json",
+      "topic": "Structured index of 26 HTTP-200 verified MOET GS6 Tap 1 SGK & SBT MP3 tracks",
+      "keys": [
+        "audio",
+        "mp3",
+        "sgk_skills2",
+        "sbt_listening",
+        "getting_started",
+        "review"
+      ],
+      "source": "loigiaihay.com c645 (SGK) & c688 (SBT)",
+      "source_version": "2026-12-29",
+      "coverage": "26 live MP3 tracks (25 verified verbatim EN transcripts)",
+      "method": "automated crawl + high-res scan inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 351,
+      "size_kb": 14.9
+    },
+    {
+      "id": "gs6_audio_transcripts_sgk",
+      "file": "audio_transcripts_sgk.md",
+      "topic": "Verbatim English listening transcripts for 14 SGK Tap 1 tracks (Skills 2, Reviews 1-2, Getting Started)",
+      "keys": [
+        "sgk",
+        "skills_2",
+        "review_1",
+        "review_2",
+        "getting_started",
+        "transcripts"
+      ],
+      "source": "loigiaihay.com c645",
+      "source_version": "2026-12-29",
+      "coverage": "14 SGK Tap 1 audio transcripts",
+      "method": "automated crawl + high-res scan inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 183,
+      "size_kb": 10.6
+    },
+    {
+      "id": "gs6_audio_transcripts_sbt",
+      "file": "audio_transcripts_sbt.md",
+      "topic": "Verbatim English listening transcripts for 12 SBT 2026 F. Listening tracks (Units 1-6)",
+      "keys": [
+        "sbt",
+        "f_listening",
+        "units_1_6",
+        "transcripts",
+        "hoc_lieu_2026"
+      ],
+      "source": "loigiaihay.com c688",
+      "source_version": "2026-12-29",
+      "coverage": "12 SBT Tap 1 F. Listening tracks (11 verbatim EN + 1 VN-only flagged)",
+      "method": "automated crawl + high-res scan inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 110,
+      "size_kb": 10.5
+    },
+    {
+      "id": "gs6_ten_test_plan",
+      "file": "ten_test_blueprint_plan.md",
+      "topic": "10-test zero-repeat audio allocation, written topic diversity & QA verification plan",
+      "keys": [
+        "10_tests",
+        "audio_pairing",
+        "topic_rotation",
+        "qa_gates"
+      ],
+      "source": "gs6_endterm.md + audio_catalog.json + curriculum_u1_u6.md",
+      "source_version": "2026-12-29",
+      "coverage": "Tests 01-10 full blueprint (20 unique tracks, 10 unique reading/cloze/sign/essay themes)",
+      "method": "automated crawl + high-res scan inspection",
+      "status": "complete",
+      "extracted_at": "2026-12-29",
+      "lines": 64,
+      "size_kb": 7.5
+    }
+  ]
+}

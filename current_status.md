@@ -1,6 +1,6 @@
 # Current Status - JSON TO DOCX CONVERTER (`ULN to DOCX Studio`)
 
-- **Last Updated**: 2026-12-27
+- **Last Updated**: 2026-12-29
 - **Status**: Active (`VERSION` = `1.0.7`)
 - **Primary Stack**: Python (`py`), `pywin32` (`win32com.client` Microsoft Word COM) + Flat-OPC WordprocessingML batching, FastAPI + uvicorn, Vanilla HTML/CSS/JS (`web/`), Tkinter desktop GUI (`gui/`), PyMuPDF (`fitz`), PyInstaller (`tools/build_portable.py`)
 - **Launch / Port**: `py start.py` -> `http://127.0.0.1:8899` | CLI: `py tools/uln_cli.py "<in.uln>" "<out.docx>" --compact --verify --preview-dir "<dir>"`
@@ -45,10 +45,14 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - `gui/` — Tkinter Flat Minimal Light desktop GUI (`app.py`, `theme.py`, `components/{image_queue, search_bar, settings_panel, status_bar}.py`, `dialogs/{docx_picker, image_preview, prompt_editor, update_modal}.py`). `gui/legacy_tk/` holds 12 old backward-compatibility shims.
 - `tools/` — `uln_cli.py` (`141L`, primary CLI compiler/verifier/previewer), `run_user_uln.py` (`112L`), `build_portable.py` (`108L`) + `DocxConverter_Portable.spec`, `publish_release.py` (`162L`).
 - `tests/uln_format_fixtures.json` (`977L`) — 30-fixture ULN regression suite.
+- `data/cache/gs6_endterm/index.json` — Persistent reorganized extraction & preparation cache for Global Success 6 End-of-Term I (`Công văn 7991`): `matrix_and_samples.md` (4-page study outline + `N01`–`N04` audit), `curriculum_u1_u6.md` (Units 1–6 Book Map, same-grapheme phonetics, U7–U12 ban), `audio_catalog.json` (26 live SGK/SBT MP3 tracks), `audio_transcripts_sgk.md`, `audio_transcripts_sbt.md`, and `ten_test_blueprint_plan.md` (check before re-crawling `loigiaihay.com` or re-scanning Downloads).
 - `scratch/` — 2 old test scripts (`test_all_boxes_perfect.py`, `test_dynamic_stats.py`).
 - `output/` (`8.0 MB`) — ~70 historical `test_*.docx` and timestamped PDFs plus stale Word lock file `~$ng_bai_bien_bao_traffic_signs.docx`.
 
 ## 3. Current State & Recently Completed Work
+- **Dec 29 GS6 End-of-Term I (`Công văn 7991`) deep analysis & 10-test preparation**:
+  - Analyzed 15 unique Downloads scans (4-page official `Đề cương ôn tập` + 4 complete sample tests `N01`–`N04`), reconstructed the exact `8.0-pt` written (`35 MCQ × 0.2 + 1.0 Paragraph`) + `2.0-pt` separate Speaking matrix (pre-calculated **IELTS `2.4` / `2.5`**, `CEFR A1 - low A2`), merged findings into cumulative blueprint `gs6_endterm.md` (`Samples Analyzed: 5`), and logged all raw sample flaws for automatic upgrade.
+  - Crawled and verified **26 live HTTP-200 MOET GS6 Tập 1 studio MP3 tracks** from `loigiaihay.com` (`c645` SGK: 6 `Skills 2` + 2 `Review 1–2` + 6 `Getting Started`; `c688` SBT 2026: 12 `F. Listening`, 25 with verbatim English transcripts), saved the chunked knowledge cache + 10-test zero-repeat allocation plan in `data/cache/gs6_endterm/`.
 - **Dec 13 workspace hub relocation**: Relocated from `RANDOM PROJECT` into `C:\Users\ACER\Desktop\Mr.P Projects\JSON TO DOCX CONVERTER`; updated `.agents/skills/english-exam-pack-builder/SKILL.md` path references.
 - **Dec 13 table auto-numbering & word-family upgrade**:
   - Added `[TABLE: autonum]` support (`core/models.py`, `core/parser.py`, `renderers/base.py`, `renderers/common/ooxml_builder.py`, `renderers/common/fast_com.py`, `renderers/exercises/tables.py`, `prompt.txt`) generating per-table native Word `/word/numbering.xml` continuous auto-numbering (**1 vertically-centered number per word family**: column 1 uses `vMerge` across `[TR]`/`[TR_SUB]` siblings, with a dedicated `abstractNum` per table and no `startOverride` so deleting whole rows or cutting chunks in Word never restarts numbering to `1`).
@@ -81,6 +85,7 @@ Structured ULN/text-to-Microsoft-Word (`.docx`) document compiler and authoring 
 - Keep `tests/uln_format_fixtures.json` expanded to cover the new Dec 10 `[TOC]`, `[TITLE]`, landscape, and `TR_SUB` features if not yet covered.
 
 ## 7. Recent Change Log
+- 2026-12-29: Completed deep GS6 End-of-Term I (`Công văn 7991`) format analysis (`N01`–`N04` + 4-page study outline), merged into cumulative blueprint `gs6_endterm.md` (`samples=5`), verified 26 live SGK/SBT MP3 tracks from `loigiaihay.com`, and saved the validated preparation cache & 10-test master plan in `data/cache/gs6_endterm/`.
 - 2026-12-27: Enabled new shared skills (`systematic-debugging`, `webapp-testing`, `fastapi-python`, `pdf-toolkit`) in `AGENTS.md` & `.agents/skills.json`, and refreshed local `uln-docx-workflow` & `english-exam-pack-builder` skills.
 - 2026-12-21: Enabled shared `testcreation` (`/testcreation` master orchestrator + IELTS difficulty estimator + self-learning memory) in `.agents/skills.json` and `AGENTS.md`.
 - 2026-12-18: Enabled shared `info-extraction` skill in `.agents/skills.json` and `AGENTS.md` (paired with universal `.agents/rules/file-size-limits.md`).
