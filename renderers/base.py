@@ -9,6 +9,11 @@ import math
 import threading
 from typing import List, Dict, Any, Optional, Callable
 from renderers.common.fast_com import FastSelectionProxy, flush_sel, invalidate_sel
+from renderers.common.ooxml_builder import (
+    build_hr_para_xml,
+    build_banner_para_xml,
+    build_section_h2_xml,
+)
 
 try:
     import pythoncom
@@ -314,7 +319,7 @@ class ULNWordRenderer(RendererBlocksMixin):
             b = blocks[k]
             if b.tag == "OPT":
                 return True
-            if b.tag in ("H1", "H2", "H3", "H4", "H5", "H6", "BOX", "FORMULA", "WORDBANK", "TABLE", "PIC_GRID") or b.tag.startswith("BOX:"):
+            if b.tag in ("H1", "H2", "H3", "H4", "H5", "H6", "BOX", "FORMULA", "WORDBANK", "BANNER", "HR", "TABLE", "PIC_GRID") or b.tag.startswith("BOX:"):
                 break
             if b.tag == "P0":
                 pref, delim, q_num, _ = extract_question_prefix_and_body(b.content)
@@ -414,7 +419,106 @@ class ULNWordRenderer(RendererBlocksMixin):
                 self._pending_page_break = False
                 consume_pb = False
 
-            if tag == "TITLE":
+            if tag == "HR":
+                hr_sb = 4.0 if self.compact else 6.0
+                hr_sa = 4.0 if self.compact else 6.0
+                hr_xml = build_hr_para_xml(
+                    space_before_pt=0.0 if consume_pb else hr_sb,
+                    space_after_pt=hr_sa,
+                    page_break_before=consume_pb,
+                )
+                self._pending_page_break = False
+                if not (hasattr(sel, "append_block_xml") and sel.append_block_xml(hr_xml)):
+                    try:
+                        sel.Range.ListFormat.RemoveNumbers()
+                    except Exception:
+                        pass
+                    sel.ParagraphFormat.LeftIndent = 0
+                    sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else hr_sb
+                    sel.ParagraphFormat.SpaceAfter = hr_sa
+                    sel.ParagraphFormat.PageBreakBefore = consume_pb
+                    sel.ParagraphFormat.KeepWithNext = False
+                    sel.Font.Size = 4
+                    try:
+                        bdr = sel.ParagraphFormat.Borders(-3)  # wdBorderBottom
+                        bdr.LineStyle = 1
+                        bdr.LineWidth = 6
+                        bdr.Color = 0xBFBFBF
+                    except Exception:
+                        pass
+                    sel.TypeParagraph()
+                    try:
+                        sel.ParagraphFormat.Borders(-3).LineStyle = 0
+                    except Exception:
+                        pass
+                    sel.ParagraphFormat.PageBreakBefore = False
+                    sel.Font.Size = self.font_size
+
+            elif tag == "BANNER":
+                self.current_exercise_q_num = 1
+                self._exercise_list_template = None
+                self.is_first_question_in_num_block = True
+                is_after_box_b = (
+                    self.last_rendered_tag in ("BOX", "FORMULA", "WORDBANK")
+                    or str(self.last_rendered_tag or "").startswith("BOX:")
+                )
+                b_sb = 0.0 if consume_pb else ((4.0 if self.compact else 6.0) if is_after_box_b else (8.0 if self.compact else 10.0))
+                b_sa = 4.0 if self.compact else 5.0
+                b_fill = "F2F2F2" if self.table_bw_style else (self.box_shading or "F2F4F7")
+                ins_col = parse_color_to_rgb_int(self.instruction_color)
+                q_col = parse_color_to_rgb_int(self.question_color)
+                banner_xml = build_banner_para_xml(
+                    block.spans,
+                    font_name=self.font_name,
+                    font_size_pt=self.font_size,
+                    fill_hex=b_fill,
+                    border_hex="222222",
+                    space_before_pt=b_sb,
+                    space_after_pt=b_sa,
+                    keep_with_next=True,
+                    page_break_before=consume_pb,
+                    align=block.align or "left",
+                    instruction_color_bgr=ins_col,
+                    question_color_bgr=q_col,
+                )
+                self._pending_page_break = False
+                if not (hasattr(sel, "append_block_xml") and sel.append_block_xml(banner_xml)):
+                    try:
+                        sel.Range.ListFormat.RemoveNumbers()
+                    except Exception:
+                        pass
+                    sel.ParagraphFormat.LeftIndent = cm_to_pt(0.1)
+                    sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.SpaceBefore = b_sb
+                    sel.ParagraphFormat.SpaceAfter = b_sa
+                    sel.ParagraphFormat.LineSpacingRule = 0
+                    sel.ParagraphFormat.KeepWithNext = True
+                    sel.ParagraphFormat.PageBreakBefore = consume_pb
+                    sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), 0)
+                    try:
+                        lb = sel.ParagraphFormat.Borders(-2)  # wdBorderLeft
+                        lb.LineStyle = 1
+                        lb.LineWidth = 24
+                        lb.Color = 0x222222
+                        f_bgr = parse_color_to_rgb_int(f"#{str(b_fill).lstrip('#')}")
+                        if f_bgr is not None:
+                            sel.ParagraphFormat.Shading.BackgroundPatternColor = f_bgr
+                    except Exception:
+                        pass
+                    self.write_inline_spans(sel, block.spans, default_bold=True)
+                    sel.TypeParagraph()
+                    try:
+                        sel.ParagraphFormat.Borders(-2).LineStyle = 0
+                        sel.ParagraphFormat.Shading.BackgroundPatternColor = -16777216  # wdColorAutomatic
+                    except Exception:
+                        pass
+                    sel.ParagraphFormat.LeftIndent = 0
+                    sel.ParagraphFormat.KeepWithNext = False
+                    sel.ParagraphFormat.PageBreakBefore = False
+                    sel.ParagraphFormat.Alignment = 0
+
+            elif tag == "TITLE":
                 try:
                     sel.Style = self._styles_cache.get("Normal") or doc.Styles("Normal")
                 except Exception:
@@ -469,28 +573,60 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.Alignment = 0
 
             elif tag == "H2":
-                try:
-                    sel.Style = self._styles_cache.get("Heading 2") or doc.Styles("Heading 2")
-                except Exception:
-                    pass
-                sel.ParagraphFormat.LeftIndent = 0
-                sel.ParagraphFormat.FirstLineIndent = 0
-                sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (6 if self.compact else 12)
-                sel.ParagraphFormat.SpaceAfter = 3 if self.compact else 4
-                sel.ParagraphFormat.LineSpacingRule = 0
-                sel.ParagraphFormat.KeepWithNext = True
-                sel.ParagraphFormat.PageBreakBefore = consume_pb
-                self._pending_page_break = False
                 h2_text = "".join(s.text for s in block.spans).strip()
                 is_major_unit = bool(re.match(r'^(?:UNIT|BÀI|CHƯƠNG|CHAPTER|MODULE|THEME)\s+[0-9IVXLCDM]+\b', h2_text, re.IGNORECASE))
+                is_part_section = bool(re.match(r'^(?:PHẦN|PART)\s+[0-9IVXLCDM]+\b', h2_text, re.IGNORECASE))
                 default_h2_align = 1 if is_major_unit else 0
-                sel.ParagraphFormat.Alignment = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), default_h2_align)
+                resolved_h2_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), default_h2_align)
                 h2_sz = 14.0 if (is_major_unit and self.font_size >= 11.0) else min(13.0, max(11.0, self.font_size + 1.0))
-                self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=h2_sz, force_color=0)
-                sel.TypeParagraph()
-                sel.ParagraphFormat.KeepWithNext = False
-                sel.ParagraphFormat.PageBreakBefore = False
-                sel.ParagraphFormat.Alignment = 0
+                h2_sb = 0.0 if consume_pb else (10.0 if self.compact else 14.0)
+                h2_sa = 4.0 if self.compact else 6.0
+                self._pending_page_break = False
+
+                used_xml_h2 = False
+                if is_part_section and resolved_h2_align == 0 and hasattr(sel, "append_block_xml"):
+                    h2_xml = build_section_h2_xml(
+                        block.spans,
+                        font_name=self.font_name,
+                        font_size_pt=h2_sz,
+                        space_before_pt=h2_sb,
+                        space_after_pt=h2_sa,
+                        page_break_before=consume_pb,
+                        border_hex="404040",
+                    )
+                    used_xml_h2 = bool(sel.append_block_xml(h2_xml))
+
+                if not used_xml_h2:
+                    try:
+                        sel.Style = self._styles_cache.get("Heading 2") or doc.Styles("Heading 2")
+                    except Exception:
+                        pass
+                    sel.ParagraphFormat.LeftIndent = 0
+                    sel.ParagraphFormat.FirstLineIndent = 0
+                    sel.ParagraphFormat.SpaceBefore = h2_sb
+                    sel.ParagraphFormat.SpaceAfter = h2_sa
+                    sel.ParagraphFormat.LineSpacingRule = 0
+                    sel.ParagraphFormat.KeepWithNext = True
+                    sel.ParagraphFormat.PageBreakBefore = consume_pb
+                    sel.ParagraphFormat.Alignment = resolved_h2_align
+                    if is_part_section and resolved_h2_align == 0:
+                        try:
+                            bdr = sel.ParagraphFormat.Borders(-3)  # wdBorderBottom
+                            bdr.LineStyle = 1
+                            bdr.LineWidth = 6
+                            bdr.Color = 0x404040
+                        except Exception:
+                            pass
+                    self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=h2_sz, force_color=0)
+                    sel.TypeParagraph()
+                    if is_part_section and resolved_h2_align == 0:
+                        try:
+                            sel.ParagraphFormat.Borders(-3).LineStyle = 0
+                        except Exception:
+                            pass
+                    sel.ParagraphFormat.KeepWithNext = False
+                    sel.ParagraphFormat.PageBreakBefore = False
+                    sel.ParagraphFormat.Alignment = 0
 
             elif tag == "H3":
                 try:
@@ -499,8 +635,8 @@ class ULNWordRenderer(RendererBlocksMixin):
                     pass
                 sel.ParagraphFormat.LeftIndent = 0
                 sel.ParagraphFormat.FirstLineIndent = 0
-                sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (4 if self.compact else 10)
-                sel.ParagraphFormat.SpaceAfter = 2 if self.compact else 4
+                sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (8 if self.compact else 12)
+                sel.ParagraphFormat.SpaceAfter = 3 if self.compact else 4
                 sel.ParagraphFormat.LineSpacingRule = 0
                 sel.ParagraphFormat.KeepWithNext = True
                 sel.ParagraphFormat.PageBreakBefore = consume_pb
@@ -627,17 +763,16 @@ class ULNWordRenderer(RendererBlocksMixin):
                 )
                 if getattr(self, "is_inside_num_container", False) and tag != "PIC_GRID":
                     sel.ParagraphFormat.SpaceBefore = 0
-                    sel.ParagraphFormat.SpaceAfter = 0
-                    sel.ParagraphFormat.LineSpacing = self.font_size * 1.16
+                    sel.ParagraphFormat.SpaceAfter = 0 if (has_next_opt or has_next_dlg or has_next_rewrite_blank) else (1.5 if self.compact else 2.5)
+                    sel.ParagraphFormat.LineSpacingRule = 0
                     sel.ParagraphFormat.KeepWithNext = bool(is_numbered_q and (has_next_opt or has_next_dlg or has_next_rewrite_blank))
                 elif is_ins_block or (is_numbered_q and (has_next_opt or has_next_dlg or has_next_rewrite_blank)) or has_next_box:
-                    sel.ParagraphFormat.SpaceBefore = (0 if self.compact else 4) if is_after_box else ((4 if self.compact else 8) if is_ins_block else (2 if self.compact else 4))
-                    sel.ParagraphFormat.SpaceAfter = (6 if (has_next_box and not is_ins_block) else ((2 if self.compact else 4) if is_ins_block else (1 if self.compact else 2)))
+                    sel.ParagraphFormat.SpaceBefore = (0 if self.compact else 4) if is_after_box else ((8 if self.compact else 10) if is_ins_block else (2 if self.compact else 4))
+                    sel.ParagraphFormat.SpaceAfter = (6 if (has_next_box and not is_ins_block) else ((3 if self.compact else 4) if is_ins_block else (1 if self.compact else 2)))
                     sel.ParagraphFormat.KeepWithNext = True
                 elif has_next_bullet or has_next_table or has_next_indented_child:
-                    is_bold_num_lead = bool(re.match(r'^\s*\*\*\d+\.\s+', block.content or ""))
-                    sel.ParagraphFormat.SpaceBefore = (0 if self.compact else 3) if is_after_box else ((2.5 if is_bold_num_lead else 1.5) if self.compact else (4 if is_bold_num_lead else 2.5))
-                    sel.ParagraphFormat.SpaceAfter = 0 if has_next_p1_trans else (1 if self.compact else 2)
+                    sel.ParagraphFormat.SpaceBefore = (0 if self.compact else 3) if is_after_box else (4.0 if self.compact else 6.0)
+                    sel.ParagraphFormat.SpaceAfter = 0 if has_next_p1_trans else (1.5 if self.compact else 2.0)
                     sel.ParagraphFormat.KeepWithNext = True
                 else:
                     sel.ParagraphFormat.SpaceBefore = (0 if self.compact else 3) if is_after_box else (3 if self.compact else 6)
@@ -968,9 +1103,17 @@ class ULNWordRenderer(RendererBlocksMixin):
 
                 if getattr(self, "is_inside_num_container", False) and tag != "PIC_GRID":
                     has_next_subline = (idx_block + 1 < len(blocks) and blocks[idx_block + 1].tag in ("P1", "P2"))
-                    sel.ParagraphFormat.SpaceBefore = 0
-                    sel.ParagraphFormat.SpaceAfter = 0
-                    sel.ParagraphFormat.LineSpacing = self.font_size * 1.16
+                    is_rewrite_blank_line = (
+                        bool(re.search(r'(?:→|->|=>|➔|➜)', content_to_render))
+                        or bool(re.match(r'^\s*(?:_{3,}|<(?:blank|BLANK)>|\[(?:blank|BLANK)\])', content_to_render, re.IGNORECASE))
+                    )
+                    if is_rewrite_blank_line:
+                        sel.ParagraphFormat.SpaceBefore = 2.0 if self.compact else 3.0
+                        sel.ParagraphFormat.SpaceAfter = 4.0 if self.compact else 6.0
+                    else:
+                        sel.ParagraphFormat.SpaceBefore = 0
+                        sel.ParagraphFormat.SpaceAfter = 0 if (has_next_opt or has_next_subline) else (1.5 if self.compact else 2.5)
+                    sel.ParagraphFormat.LineSpacingRule = 0
                     sel.ParagraphFormat.KeepWithNext = bool(has_next_opt or has_next_subline)
                 elif is_dlg_speaker:
                     sel.ParagraphFormat.SpaceBefore = 1

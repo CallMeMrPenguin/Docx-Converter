@@ -432,7 +432,7 @@ class ULNCompiler:
 _W_T_TAG = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
 _AUDIT_PATTERNS = {
     "uln_tags": re.compile(
-        r"\[/?(?:H[1-6]|P[0-2]|BOX|FORMULA|WORDBANK|TABLE|TH|TR|TD|CENTER|RIGHT|LEFT|JUSTIFY|QUOTE|NUM|OPT|TAB[2-4]?|PIC_GRID|INS|PAGE_BREAK|PAGEBREAK|PB)\b[^\]]*\]",
+        r"\[/?(?:TITLE|TOC|H[1-6]|P[0-2]|BOX|FORMULA|WORDBANK|BANNER|HR|DIVIDER|RULE|TABLE|TH|TR|TR_SUB|TD|CENTER|RIGHT|LEFT|JUSTIFY|QUOTE|NUM|OPT|TAB[2-4]?|PIC_GRID|INS|PAGE_BREAK|PAGEBREAK|PB)\b[^\]]*\]",
         re.IGNORECASE,
     ),
     "inline_braces": re.compile(r"\{(?:[biu]|sub|sup|subscript|superscript|hl|highlight|upper|color:[^}]+|bg:[^}]+|align:[^}]+)(?:,[a-z0-9#:-]+)*\}", re.IGNORECASE),

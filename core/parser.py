@@ -510,7 +510,7 @@ class ULNParser:
                 blocks.append(ULNBlock(tag="TOC", content=f"{u_lvl}-{l_lvl}"))
                 continue
 
-            tag_match = re.match(r'^\[(TITLE|H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS|PAGE_BREAK|PAGEBREAK|PB)\]\s*(.*)$', trimmed, re.IGNORECASE)
+            tag_match = re.match(r'^\[(TITLE|H1|H2|H3|H4|H5|H6|P0|P1|P2|CENTER|RIGHT|LEFT|JUSTIFY|TAB\d*|PIC|INS|BANNER|HR|DIVIDER|RULE|PAGE_BREAK|PAGEBREAK|PB)\]\s*(.*)$', trimmed, re.IGNORECASE)
 
             if tag_match:
                 tag = tag_match.group(1).upper()
@@ -518,12 +518,21 @@ class ULNParser:
                 if tag in ("PAGE_BREAK", "PAGEBREAK", "PB"):
                     blocks.append(ULNBlock(tag="PAGE_BREAK"))
                     continue
+                if tag in ("HR", "DIVIDER", "RULE"):
+                    blocks.append(ULNBlock(tag="HR"))
+                    continue
                 block_align = None
                 if tag in ("CENTER", "RIGHT", "LEFT", "JUSTIFY"):
                     block_align = tag.lower()
                     tag = "P0"
 
-                if tag == "INS":
+                if tag == "BANNER":
+                    ex_align, rest_content = _extract_block_alignment(rest_content)
+                    block_align = block_align or ex_align
+                    spans = parse_inline_spans(rest_content, default_bold=True, default_instruction=True)
+                    blocks.append(ULNBlock(tag="BANNER", content=rest_content, spans=spans, is_instruction=True, align=block_align))
+
+                elif tag == "INS":
                     tag = "P0"
                     ex_align, rest_content = _extract_block_alignment(rest_content)
                     block_align = block_align or ex_align
@@ -532,8 +541,13 @@ class ULNParser:
                     blocks.append(ULNBlock(tag=tag, content=rest_content, spans=spans, pic=pic_info, is_instruction=True, align=block_align))
 
                 elif tag.startswith("TAB"):
-                    parts = split_bracket_safe_columns(rest_content)
-                    if len(parts) < 2:
+                    m_explicit_cols = re.match(r'^TAB(\d+)$', tag)
+                    explicit_cols = int(m_explicit_cols.group(1)) if m_explicit_cols else 0
+                    parts = split_bracket_safe_columns(rest_content, preserve_empty=(explicit_cols >= 3))
+                    if explicit_cols >= 3:
+                        while len(parts) < explicit_cols:
+                            parts.append("")
+                    elif len(parts) < 2:
                         parts = [rest_content.strip(), ""]
 
                     clean_cols = []

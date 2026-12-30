@@ -842,8 +842,8 @@ class TabColumnsRendererMixin:
 
                     if getattr(self, "is_inside_num_container", False):
                         sel.ParagraphFormat.SpaceBefore = 0
-                        sel.ParagraphFormat.SpaceAfter = 0
-                        sel.ParagraphFormat.LineSpacing = font_size * 1.16
+                        sel.ParagraphFormat.SpaceAfter = (1.5 if getattr(self, "compact", False) else 2.5) if is_last_row else 0
+                        sel.ParagraphFormat.LineSpacingRule = 0
                     else:
                         sel.ParagraphFormat.SpaceBefore = (space_before_tab2 if idx == 0 else 2) if r == 0 else 0
                         sel.ParagraphFormat.SpaceAfter = 3 if is_last_row else 0

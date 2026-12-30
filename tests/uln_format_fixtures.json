@@ -1017,6 +1017,72 @@
           "Level-2 sub-bullet › renders cleanly with hanging indent; Ví dụ: is bold italic and example content is italic with no box"
         ]
       }
+    },
+    {
+      "id": "editorial_dividers_banners_and_pen_rewrites",
+      "category": "handouts",
+      "name": "Section Bottom Rules, [HR], [BANNER] Theory-Practice Contrast, Compact Table Keep-Together & Pen Rewrite Spacing",
+      "rule_ref": "prompt.txt Section 1 ([BANNER], [HR]) & docx-presentation skill",
+      "renderer_targets": ["core/parser.py", "renderers/common/ooxml_builder.py", "renderers/base.py", "renderers/exercises/tables.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[H2] **PHẦN 1: QUY TẮC CHUYỂN ĐỔI CÂU**",
+        "[TABLE: cols=35, 35, 30]",
+        "[TH] Câu gốc | Câu viết lại | Ví dụ",
+        "[TR] S + started + V[ing]{sub} + ago | S + have / has + V[3/ed]{sub} + for | *She has lived here for 5 years.*",
+        "[TR] S + haven't + V[3/ed]{sub} | The last time + S + V[2/ed]{sub} | *The last time I saw him was in 2022.*",
+        "[/TABLE]",
+        "[HR]",
+        "[BANNER] **Bài tập vận dụng:** Rewrite the second sentence so that it keeps the same meaning.",
+        "[NUM]",
+        "[P0] #1. My sister started learning English five years ago.",
+        "[P1] → My sister has <blank>",
+        "[P0] #2. We haven't visited Hue since 2022.",
+        "[P1] → <blank>",
+        "[/NUM]"
+      ],
+      "expected": {
+        "parsed_top_tags": ["H2", "TABLE", "HR", "BANNER", "NUM"],
+        "docx_tables": 1,
+        "expected_substrings": [
+          "PHẦN 1: QUY TẮC CHUYỂN ĐỔI CÂU",
+          "Bài tập vận dụng:",
+          "My sister has",
+          "Hue since 2022"
+        ],
+        "checks": [
+          "PHẦN [H2] renders with a crisp subtle bottom hairline divider",
+          "Compact 3-row table sets keepNext on rows 0..1 so it never splits across page breaks",
+          "[HR] renders a clean horizontal hairline divider and [BANNER] renders a print-safe left-accent shaded exercise bar",
+          "Rewrite blank lines inside [NUM] render with generous pen-writing clearance and Single (1.0) clean line spacing"
+        ]
+      }
+    },
+    {
+      "id": "tab3_trailing_empty_cell_alignment",
+      "category": "tab_columns",
+      "name": "[TAB3] 3-Column Grid Preserving Empty Trailing Cell on Incomplete Final Row",
+      "rule_ref": "docx-presentation skill Section 3 ([TAB3] alignment)",
+      "renderer_targets": ["core/parser.py", "renderers/exercises/tab_columns.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[H3] **1. Present Simple**",
+        "[TAB3] **1.** visit | **4.** departs | **7.** consists",
+        "[TAB3] **2.** sucks | **5.** doesn't protect | **8.** repair",
+        "[TAB3] **3.** orbits | **6.** Does ... offer | "
+      ],
+      "expected": {
+        "parsed_top_tags": ["H3", "TAB3", "TAB3", "TAB3"],
+        "docx_tables": 0,
+        "expected_substrings": [
+          "1. visit",
+          "6. Does ... offer",
+          "8. repair"
+        ],
+        "checks": [
+          "Final incomplete [TAB3] row preserves empty 3rd cell so column 2 stays vertically aligned under column 2 above"
+        ]
+      }
     }
   ]
 }

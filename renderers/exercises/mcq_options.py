@@ -205,10 +205,11 @@ class McqOptionsRendererMixin:
             sel.ParagraphFormat.FirstLineIndent = 0
 
         is_inside_num = getattr(self, "is_inside_num_container", False)
+        is_compact_opt = bool(getattr(self, "compact", False))
         if is_inside_num:
             sel.ParagraphFormat.SpaceBefore = 0
-            sel.ParagraphFormat.SpaceAfter = 0
-            sel.ParagraphFormat.LineSpacing = getattr(self, "font_size", 12.0) * 1.16
+            sel.ParagraphFormat.SpaceAfter = 1.0 if is_compact_opt else 1.5
+            sel.ParagraphFormat.LineSpacingRule = 0
         else:
             sel.ParagraphFormat.SpaceBefore = 3
             sel.ParagraphFormat.SpaceAfter = 3

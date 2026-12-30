@@ -138,6 +138,11 @@ All headings automatically have `KeepWithNext = True` in MS Word so they never g
     **(?):** Was / Were + S + ...?
     [/FORMULA]
 
+- [BANNER] <text> : Left-accent shaded section/exercise divider bar (`#F2F2F2` print-safe fill + `3pt` dark left accent rule, `KeepWithNext=True`, resets `[NUM]` sequence). Use to visually separate Theory sections from Practice exercises or task headers cleanly.
+  - Example: `[BANNER] **Bài tập vận dụng 1:** Put the verbs in brackets into the Present Simple.`
+
+- [HR] (aliases `[DIVIDER]`, `[RULE]`) : Subtle full-width horizontal hairline divider rule (`#BFBFBF`) separating thematic blocks without inserting blank paragraphs.
+
 - [BOX] ... [/BOX] : Framing container for Single-Line Formulas, Rule Callouts, or FRAMED Word Banks.
   - STRICT PROHIBITION FOR READING PASSAGES & EXAMPLES: NEVER use `[BOX]` for reading passages (use `[QUOTE]`) and NEVER put `Ví dụ:` examples inside a `[BOX]`!
   - Single-line `[BOX]` renders as a centered 4-rounded-corner box; multi-line `[BOX]` with rich prose renders as a full-width callout frame (for grammar formulas always prefer `[FORMULA] ... [/FORMULA]`).

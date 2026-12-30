@@ -285,8 +285,8 @@ class BoxesRendererMixin:
                         else:
                             cell_sel.ParagraphFormat.LeftIndent = 0
                             cell_sel.ParagraphFormat.FirstLineIndent = 0
-                        cell_sel.ParagraphFormat.SpaceBefore = 0.6 if is_compact else 1
-                        cell_sel.ParagraphFormat.SpaceAfter = 0.6 if is_compact else 1
+                        cell_sel.ParagraphFormat.SpaceBefore = 1.0
+                        cell_sel.ParagraphFormat.SpaceAfter = 1.0
                         cell_sel.ParagraphFormat.LineSpacingRule = 0
                         cell_sel.ParagraphFormat.Alignment = 0
                         self.write_inline_spans(cell_sel, parse_inline_spans(line_txt))

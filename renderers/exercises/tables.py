@@ -474,11 +474,19 @@ class TableRendererMixin:
         align_map = {"left": 0, "center": 1, "right": 2}
         plain_special_pat = re.compile(r'<(?:blank|BLANK)>|\[(?:blank|BLANK)\]|\[PIC|#\d+')
 
+        has_subrows_com = any(getattr(r, "is_subrow", False) for r in tdata.rows)
+        is_compact_keep_com = (not tdata.borderless) and (not has_subrows_com) and (2 <= num_rows <= 6)
+
         for r_idx, row_obj in enumerate(tdata.rows, 1):
             try:
                 tbl.Rows(r_idx).AllowBreakAcrossPages = False
             except Exception:
                 pass
+            if (r_idx == 1 and row_obj.is_header and num_rows >= 2) or (is_compact_keep_com and r_idx < num_rows):
+                try:
+                    tbl.Rows(r_idx).Range.ParagraphFormat.KeepWithNext = True
+                except Exception:
+                    pass
             try:
                 tbl.Rows(r_idx).HeightRule = 1  # wdRowHeightAtLeast = 1
                 tbl.Rows(r_idx).Height = cm_to_pt(0.68)

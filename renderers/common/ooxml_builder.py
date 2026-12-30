@@ -313,6 +313,8 @@ def build_bordered_table_xml(
     fn_e = xml_esc(font_name)
     num_sz_half = int(round(font_size_pt * 2.0))
 
+    is_compact_keep_tbl = (not tdata.borderless) and (not has_subrows) and (2 <= total_rows <= 6)
+
     for r_idx, row_obj in enumerate(tdata.rows):
         is_sub = bool(getattr(row_obj, "is_subrow", False)) and r_idx > 0
         next_is_sub = (r_idx + 1 < total_rows) and bool(getattr(tdata.rows[r_idx + 1], "is_subrow", False))
@@ -321,7 +323,12 @@ def build_bordered_table_xml(
         eff_rh = (min(rh, 240) if in_family else rh) if rh > 0 else 0
         tr_h_xml = f'<w:trHeight w:val="{eff_rh}" w:hRule="atLeast"/>' if eff_rh > 0 else ''
         tr_pr = f'<w:trPr><w:cantSplit/>{tr_h_xml}{tr_hdr}</w:trPr>'
-        keep_next_xml = '<w:keepNext/>' if (next_is_sub and not row_obj.is_header and group_sizes[r_idx] <= 6) else ''
+        should_keep_next = (
+            (r_idx == 0 and row_obj.is_header and total_rows >= 2)
+            or (is_compact_keep_tbl and r_idx < total_rows - 1)
+            or (next_is_sub and not row_obj.is_header and group_sizes[r_idx] <= 6)
+        )
+        keep_next_xml = '<w:keepNext/>' if should_keep_next else ''
         tc_mar_xml = ''
         if in_family:
             ptop = pv_sub if is_sub else pv
@@ -452,7 +459,7 @@ def build_rich_box_table_xml(
     l1_hang = pt_to_dxa(cm_to_pt(0.30))
     l2_left = pt_to_dxa(cm_to_pt(1.15))
     l2_hang = pt_to_dxa(cm_to_pt(0.35))
-    sp_v = 12 if compact else 20
+    sp_v = 20
     line_attr = ' w:line="240" w:lineRule="auto"' if compact else ''
     fill_hex = _clean_fill_hex(box_fill)
     shd_xml = f'<w:shd w:val="clear" w:color="auto" w:fill="{fill_hex}"/>' if fill_hex else ''
@@ -582,4 +589,99 @@ def build_roundrect_box_para_xml(
     return (
         f'<w:p><w:pPr>{kwn}<w:spacing w:before="{sb_dxa}" w:after="{sa_dxa}"/><w:jc w:val="center"/></w:pPr>'
         f'{pict_xml}</w:p>'
+    )
+
+
+def build_hr_para_xml(
+    space_before_pt: float = 4.0,
+    space_after_pt: float = 4.0,
+    color_hex: str = "BFBFBF",
+    sz: int = 6,
+    page_break_before: bool = False,
+) -> str:
+    """Builds a subtle full-width horizontal divider paragraph via bottom border (zero extra blank height)."""
+    sb = pt_to_dxa(space_before_pt)
+    sa = pt_to_dxa(space_after_pt)
+    pb = '<w:pageBreakBefore/>' if page_break_before else ''
+    col = _clean_fill_hex(color_hex) or "BFBFBF"
+    return (
+        f'<w:p><w:pPr>{pb}'
+        f'<w:pBdr><w:bottom w:val="single" w:sz="{sz}" w:space="1" w:color="{col}"/></w:pBdr>'
+        f'<w:spacing w:before="{sb}" w:after="{sa}" w:line="40" w:lineRule="exact"/>'
+        '</w:pPr></w:p>'
+    )
+
+
+def build_banner_para_xml(
+    spans: List[InlineSpan],
+    font_name: str,
+    font_size_pt: float,
+    fill_hex: str = "F2F2F2",
+    border_hex: str = "222222",
+    space_before_pt: float = 8.0,
+    space_after_pt: float = 4.0,
+    keep_with_next: bool = True,
+    page_break_before: bool = False,
+    align: str = "left",
+    instruction_color_bgr: Optional[int] = None,
+    question_color_bgr: Optional[int] = None,
+) -> str:
+    """Builds a crisp left-accent tinted section/exercise banner paragraph (print-safe in B&W and color)."""
+    sb = pt_to_dxa(space_before_pt)
+    sa = pt_to_dxa(space_after_pt)
+    kwn = '<w:keepNext/>' if keep_with_next else ''
+    pb = '<w:pageBreakBefore/>' if page_break_before else ''
+    f_hex = _clean_fill_hex(fill_hex) or "F2F2F2"
+    b_hex = _clean_fill_hex(border_hex) or "222222"
+    jc_map = {"left": "", "center": '<w:jc w:val="center"/>', "right": '<w:jc w:val="right"/>', "justify": '<w:jc w:val="both"/>'}
+    jc_xml = jc_map.get((align or "left").lower(), "")
+    runs = spans_to_runs_xml(
+        spans,
+        font_name=font_name,
+        font_size_pt=font_size_pt,
+        default_bold=True,
+        instruction_color_bgr=instruction_color_bgr,
+        question_color_bgr=question_color_bgr,
+    )
+    return (
+        f'<w:p><w:pPr>{kwn}{pb}'
+        f'<w:pBdr>'
+        f'<w:left w:val="single" w:sz="24" w:space="6" w:color="{b_hex}"/>'
+        f'<w:top w:val="single" w:sz="4" w:space="3" w:color="E0E0E0"/>'
+        f'<w:bottom w:val="single" w:sz="4" w:space="3" w:color="E0E0E0"/>'
+        f'</w:pBdr>'
+        f'<w:shd w:val="clear" w:color="auto" w:fill="{f_hex}"/>'
+        f'<w:spacing w:before="{sb}" w:after="{sa}" w:line="240" w:lineRule="auto"/>'
+        f'<w:ind w:left="140"/>{jc_xml}'
+        f'</w:pPr>{runs}</w:p>'
+    )
+
+
+def build_section_h2_xml(
+    spans: List[InlineSpan],
+    font_name: str,
+    font_size_pt: float,
+    space_before_pt: float = 10.0,
+    space_after_pt: float = 4.0,
+    page_break_before: bool = False,
+    border_hex: str = "404040",
+) -> str:
+    """Builds a Heading 2 section header with a crisp subtle bottom rule (PHẦN / PART dividers)."""
+    sb = pt_to_dxa(space_before_pt)
+    sa = pt_to_dxa(space_after_pt)
+    pb = '<w:pageBreakBefore/>' if page_break_before else ''
+    b_hex = _clean_fill_hex(border_hex) or "404040"
+    runs = spans_to_runs_xml(
+        spans,
+        font_name=font_name,
+        font_size_pt=font_size_pt,
+        default_bold=True,
+        default_uppercase=True,
+        force_color_bgr=0,
+    )
+    return (
+        f'<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/>{pb}'
+        f'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="{b_hex}"/></w:pBdr>'
+        f'<w:spacing w:before="{sb}" w:after="{sa}" w:line="240" w:lineRule="auto"/>'
+        f'</w:pPr>{runs}</w:p>'
     )
