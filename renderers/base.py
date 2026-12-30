@@ -12,7 +12,6 @@ from renderers.common.fast_com import FastSelectionProxy, flush_sel, invalidate_
 from renderers.common.ooxml_builder import (
     build_hr_para_xml,
     build_banner_para_xml,
-    build_section_h2_xml,
 )
 
 try:
@@ -573,60 +572,37 @@ class ULNWordRenderer(RendererBlocksMixin):
                 sel.ParagraphFormat.Alignment = 0
 
             elif tag == "H2":
+                try:
+                    sel.Style = self._styles_cache.get("Heading 2") or doc.Styles("Heading 2")
+                except Exception:
+                    pass
                 h2_text = "".join(s.text for s in block.spans).strip()
                 is_major_unit = bool(re.match(r'^(?:UNIT|BÀI|CHƯƠNG|CHAPTER|MODULE|THEME)\s+[0-9IVXLCDM]+\b', h2_text, re.IGNORECASE))
                 is_part_section = bool(re.match(r'^(?:PHẦN|PART)\s+[0-9IVXLCDM]+\b', h2_text, re.IGNORECASE))
                 default_h2_align = 1 if is_major_unit else 0
                 resolved_h2_align = {"left": 0, "center": 1, "right": 2, "justify": 3}.get((block.align or "").lower(), default_h2_align)
                 h2_sz = 14.0 if (is_major_unit and self.font_size >= 11.0) else min(13.0, max(11.0, self.font_size + 1.0))
-                h2_sb = 0.0 if consume_pb else (10.0 if self.compact else 14.0)
-                h2_sa = 4.0 if self.compact else 6.0
+                sel.ParagraphFormat.LeftIndent = 0
+                sel.ParagraphFormat.FirstLineIndent = 0
+                sel.ParagraphFormat.SpaceBefore = 0 if consume_pb else (10 if self.compact else 14)
+                sel.ParagraphFormat.SpaceAfter = 4 if self.compact else 6
+                sel.ParagraphFormat.LineSpacingRule = 0
+                sel.ParagraphFormat.KeepWithNext = True
+                sel.ParagraphFormat.PageBreakBefore = consume_pb
                 self._pending_page_break = False
-
-                used_xml_h2 = False
-                if is_part_section and resolved_h2_align == 0 and hasattr(sel, "append_block_xml"):
-                    h2_xml = build_section_h2_xml(
-                        block.spans,
-                        font_name=self.font_name,
-                        font_size_pt=h2_sz,
-                        space_before_pt=h2_sb,
-                        space_after_pt=h2_sa,
-                        page_break_before=consume_pb,
-                        border_hex="404040",
-                    )
-                    used_xml_h2 = bool(sel.append_block_xml(h2_xml))
-
-                if not used_xml_h2:
-                    try:
-                        sel.Style = self._styles_cache.get("Heading 2") or doc.Styles("Heading 2")
-                    except Exception:
-                        pass
-                    sel.ParagraphFormat.LeftIndent = 0
-                    sel.ParagraphFormat.FirstLineIndent = 0
-                    sel.ParagraphFormat.SpaceBefore = h2_sb
-                    sel.ParagraphFormat.SpaceAfter = h2_sa
-                    sel.ParagraphFormat.LineSpacingRule = 0
-                    sel.ParagraphFormat.KeepWithNext = True
-                    sel.ParagraphFormat.PageBreakBefore = consume_pb
-                    sel.ParagraphFormat.Alignment = resolved_h2_align
-                    if is_part_section and resolved_h2_align == 0:
-                        try:
-                            bdr = sel.ParagraphFormat.Borders(-3)  # wdBorderBottom
-                            bdr.LineStyle = 1
-                            bdr.LineWidth = 6
-                            bdr.Color = 0x404040
-                        except Exception:
-                            pass
-                    self.write_inline_spans(sel, block.spans, default_bold=True, default_uppercase=True, custom_font_size=h2_sz, force_color=0)
-                    sel.TypeParagraph()
-                    if is_part_section and resolved_h2_align == 0:
-                        try:
-                            sel.ParagraphFormat.Borders(-3).LineStyle = 0
-                        except Exception:
-                            pass
-                    sel.ParagraphFormat.KeepWithNext = False
-                    sel.ParagraphFormat.PageBreakBefore = False
-                    sel.ParagraphFormat.Alignment = 0
+                sel.ParagraphFormat.Alignment = resolved_h2_align
+                self.write_inline_spans(
+                    sel, block.spans,
+                    default_bold=True,
+                    default_uppercase=True,
+                    custom_font_size=h2_sz,
+                    force_color=0,
+                    default_underline=(is_part_section and resolved_h2_align == 0),
+                )
+                sel.TypeParagraph()
+                sel.ParagraphFormat.KeepWithNext = False
+                sel.ParagraphFormat.PageBreakBefore = False
+                sel.ParagraphFormat.Alignment = 0
 
             elif tag == "H3":
                 try:

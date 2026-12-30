@@ -9,7 +9,7 @@ from renderers.common.units_and_colors import parse_color_to_rgb_int, HIGHLIGHT_
 class InlineWriterMixin:
     """Handles formatted text run writing, styles, colors, and inline tags into MS Word."""
 
-    def write_inline_spans(self, sel, spans: List[InlineSpan], default_bold: bool = False, default_italic: bool = False, default_uppercase: bool = False, custom_font_size: Optional[float] = None, force_color: Optional[int] = None):
+    def write_inline_spans(self, sel, spans: List[InlineSpan], default_bold: bool = False, default_italic: bool = False, default_uppercase: bool = False, custom_font_size: Optional[float] = None, force_color: Optional[int] = None, default_underline: bool = False):
         """Writes formatted text runs strictly according to span AST properties with cached COM attributes for 10x speed."""
         f = sel.Font
         f_size = custom_font_size if custom_font_size is not None else getattr(self, "font_size", 12.0)
@@ -35,7 +35,7 @@ class InlineWriterMixin:
             is_bold = 1 if (span.bold or default_bold) else 0
             is_italic = 1 if (span.italic or default_italic) else 0
             is_upper = span.uppercase or default_uppercase
-            is_under = 1 if span.underline else 0
+            is_under = 1 if (span.underline or default_underline) else 0
             is_sub = 1 if getattr(span, "subscript", False) else 0
             is_sup = 1 if getattr(span, "superscript", False) else 0
 

@@ -1021,7 +1021,7 @@
     {
       "id": "editorial_dividers_banners_and_pen_rewrites",
       "category": "handouts",
-      "name": "Section Bottom Rules, [HR], [BANNER] Theory-Practice Contrast, Compact Table Keep-Together & Pen Rewrite Spacing",
+      "name": "Underlined PHẦN [H2], [HR], [BANNER] Theory-Practice Contrast, Compact Table Keep-Together & Pen Rewrite Spacing",
       "rule_ref": "prompt.txt Section 1 ([BANNER], [HR]) & docx-presentation skill",
       "renderer_targets": ["core/parser.py", "renderers/common/ooxml_builder.py", "renderers/base.py", "renderers/exercises/tables.py"],
       "image_slots": 0,
@@ -1051,7 +1051,7 @@
           "Hue since 2022"
         ],
         "checks": [
-          "PHẦN [H2] renders with a crisp subtle bottom hairline divider",
+          "PHẦN [H2] renders with native Word text underline (no full-width paragraph border clashing with tables)",
           "Compact 3-row table sets keepNext on rows 0..1 so it never splits across page breaks",
           "[HR] renders a clean horizontal hairline divider and [BANNER] renders a print-safe left-accent shaded exercise bar",
           "Rewrite blank lines inside [NUM] render with generous pen-writing clearance and Single (1.0) clean line spacing"

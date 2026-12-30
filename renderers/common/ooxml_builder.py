@@ -687,33 +687,3 @@ def build_banner_para_xml(
         f'<w:ind w:left="140"/>{jc_xml}'
         f'</w:pPr>{runs}</w:p>'
     )
-
-
-def build_section_h2_xml(
-    spans: List[InlineSpan],
-    font_name: str,
-    font_size_pt: float,
-    space_before_pt: float = 10.0,
-    space_after_pt: float = 4.0,
-    page_break_before: bool = False,
-    border_hex: str = "404040",
-) -> str:
-    """Builds a Heading 2 section header with a crisp subtle bottom rule (PHẦN / PART dividers)."""
-    sb = pt_to_dxa(space_before_pt)
-    sa = pt_to_dxa(space_after_pt)
-    pb = '<w:pageBreakBefore/>' if page_break_before else ''
-    b_hex = _clean_fill_hex(border_hex) or "404040"
-    runs = spans_to_runs_xml(
-        spans,
-        font_name=font_name,
-        font_size_pt=font_size_pt,
-        default_bold=True,
-        default_uppercase=True,
-        force_color_bgr=0,
-    )
-    return (
-        f'<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/>{pb}'
-        f'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="{b_hex}"/></w:pBdr>'
-        f'<w:spacing w:before="{sb}" w:after="{sa}" w:line="240" w:lineRule="auto"/>'
-        f'</w:pPr>{runs}</w:p>'
-    )
