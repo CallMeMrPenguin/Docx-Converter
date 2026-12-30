@@ -31,10 +31,13 @@ description: Typography, bullet symbols, emphasis, character hygiene, and clean-
 - `[H1]` and `[H2]` preserve standalone IPA slash tokens (e.g., `/æ/`, `/ɑː/`, `/e/`, `/h/`, `/r/`) automatically. `[H3]` applies Vietnamese sentence case when diacritics are present and preserves intentional ALL-CAPS tokens (e.g., `AT`, `ON`, `IN`, `KHÔNG`, `IELTS`, `THCS`).
 
 ## Bullets & Nesting
-- **Prefer a clean flattened hierarchy:** Promote sub-section labels (`**Công thức:**`, `**Cách dùng:**`, `**Dấu hiệu nhận biết:**`, `**Lưu ý:**`) to flush-left bold `[P0]` lines so content items sit cleanly at Level 1 using literal **`- `** (`[P1] - ...`).
-- When a genuine Level-2 sub-bullet is needed, use clean editorial **`› `** (`[P2] › ...`) instead of `+ ` (avoid `+ ` because it clashes visually with grammar `+` and `(+)`).
-- Never use bullet dot characters (`•`, `◦`, `▪`, `●`, `○`) or Word native `<w:numPr>` auto-bullets for bullet lists.
-- Never use Markdown `* ` list bullets in ULN output.
+- **Editorial Word Bullet Library (authentic Wingdings glyphs + `- `):** Use purposeful, visually refined Word bullets instead of plain `- ` everywhere (keep **1 consistent symbol per list/role**):
+  - **`❖ `** (`U+2756` → Wingdings `F076` 4-diamond cluster): primary/key points, main grammar usages, major rule takeaways.
+  - **`➢ `** (`U+27A2` → Wingdings `F0D8` 3D shaded arrowhead): actionable rules, verb lists, grammar steps, and Level-2 sub-bullets under `❖ ` (`[P2] ➢ ...`).
+  - **`✓ `** (`U+2713` → Wingdings `F0FC` slanted checkmark): exam tips, checklists, signal confirmations, verified correct-form notes.
+  - **`- `** (hyphen) or **`› `**: lightweight example items under `***Ví dụ:***` and clean secondary sub-details.
+- **Prefer a clean flattened hierarchy:** Promote sub-section labels (`**Công thức:**`, `**Cách dùng:**`, `**Dấu hiệu nhận biết:**`, `**Lưu ý:**`) to flush-left bold `[P0]` lines so content items sit cleanly at Level 1 (`[P1]`).
+- Avoid `+ ` (clashes visually with grammar `+` and `(+)`), never use bullet dot characters (`•`, `◦`, `▪`, `●`, `○`) or Word native `<w:numPr>` auto-bullets, and never use Markdown `* ` list bullets in ULN output.
 
 ## Emphasis & Highlighting
 - When the user asks to "highlight" text in a document, **bold** it (`**text**` or `[text]{hl}`). Do not apply yellow background highlight (`{bg:yellow}`) unless explicitly requested.

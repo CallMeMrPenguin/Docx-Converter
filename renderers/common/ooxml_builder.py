@@ -34,6 +34,16 @@ _WML_HL_MAP = {
     "darkgray": "darkGray", "darkgrey": "darkGray", "black": "black",
 }
 
+# Authentic Microsoft Word Bullet Library Wingdings glyph mapping:
+# Unicode bullet char -> (Word Symbol Font, Hex Char Code, Optical Scale vs body font)
+WINGDINGS_BULLET_MAP = {
+    "\u2756": ("Wingdings", "F076", 0.90),  # ❖ 4-diamond cluster
+    "\u27a2": ("Wingdings", "F0D8", 0.92),  # ➢ 3D shaded arrowhead
+    "\u2713": ("Wingdings", "F0FC", 1.00),  # ✓ crisp slanted checkmark
+    "\u2714": ("Wingdings", "F0FC", 1.00),  # ✔ checkmark alias
+}
+_WINGDINGS_SPLIT_PAT = re.compile(r'([\u2756\u27a2\u2713\u2714])')
+
 _FLAT_OPC_HEAD_PRE_RELS = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     '<?mso-application progid="Word.Document"?>'
@@ -124,6 +134,28 @@ def make_run_xml(
         f'<w:highlight w:val="{highlight}"/>' if highlight else '',
         vert_xml,
     ]
+    if _WINGDINGS_SPLIT_PAT.search(text):
+        out_runs: List[str] = []
+        for tok in _WINGDINGS_SPLIT_PAT.split(text):
+            if not tok:
+                continue
+            if tok in WINGDINGS_BULLET_MAP:
+                sym_font, sym_hex, sym_scale = WINGDINGS_BULLET_MAP[tok]
+                sym_sz = max(16, int(round(font_size_pt * sym_scale * 2.0)))
+                sym_rpr = (
+                    f'<w:color w:val="{color_hex}"/>'
+                    f'<w:sz w:val="{sym_sz}"/><w:szCs w:val="{sym_sz}"/>'
+                    + (f'<w:highlight w:val="{highlight}"/>' if highlight else '')
+                )
+                out_runs.append(f'<w:r><w:rPr>{sym_rpr}</w:rPr><w:sym w:font="{sym_font}" w:char="{sym_hex}"/></w:r>')
+            else:
+                out_runs.append(make_run_xml(
+                    tok, font_name, font_size_pt, bold=bold, italic=italic,
+                    underline=underline, color_hex=color_hex, highlight=highlight,
+                    subscript=subscript, superscript=superscript,
+                ))
+        return "".join(out_runs)
+
     inner = []
     segs = text.split("\t")
     for idx, seg in enumerate(segs):

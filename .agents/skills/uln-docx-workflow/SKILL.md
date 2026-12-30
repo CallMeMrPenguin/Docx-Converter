@@ -16,7 +16,7 @@ description: >-
 - If the user asks to omit exercises, drop both the exercise blocks and their answer keys.
 - Use `[FORMULA] ... [/FORMULA]` for all grammar formulas (renders a centered 4-rounded-corner box with aligned `(+)`/`(-)`/`(?)` columns; never cram explanations onto formula lines).
 - Format all examples consistently with **NO box**: `***Ví dụ:***` (bold italic) + *italic* content (`[word]{b,i,u}` for target focus words). Put Vietnamese translations on the next flush-aligned line (`[P2] *(...)*`) whenever an inline translation would wrap onto line 2 anyway.
-- Flatten hierarchy with flush-left bold `[P0]` sub-labels + `- ` inside `[P1]` for level-1 bullets, and `› ` inside `[P2]` only when a genuine level-2 sub-bullet is needed (avoid `+ `; hanging indents and `KeepWithNext` are handled natively by the compiler).
+- Flatten hierarchy with flush-left bold `[P0]` sub-labels + authentic Word Wingdings editorial bullets (`❖ ` 4-diamond for primary points, `➢ ` 3D arrowhead for rules/sub-points, `✓ ` checkmark for checklists/signals, `- ` for lightweight examples) inside `[P1]`/`[P2]` (hanging indents, native `<w:sym w:font="Wingdings"/>` rendering, and `KeepWithNext` are handled natively by the compiler; avoid `+ `, dots `•◦▪●○`, and Markdown `* `).
 - Insert `[PAGE_BREAK]` on its own line before any major section (`[H2]`, etc.) that should start cleanly on a new page.
 - Strip emojis, em/en dashes, raw LaTeX, backticks, stray visible pipes, and unrequested citation or disclaimer notes.
 

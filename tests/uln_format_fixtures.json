@@ -1083,6 +1083,42 @@
           "Final incomplete [TAB3] row preserves empty 3rd cell so column 2 stays vertically aligned under column 2 above"
         ]
       }
+    },
+    {
+      "id": "wingdings_editorial_bullets",
+      "category": "handouts",
+      "name": "Authentic Microsoft Word Wingdings Bullets (❖ F076, ➢ F0D8, ✓ F0FC) with Hanging Tab Alignment",
+      "rule_ref": "prompt.txt Section K & docx-presentation skill Section 3.1",
+      "renderer_targets": ["renderers/common/ooxml_builder.py", "renderers/common/fast_com.py", "renderers/base.py"],
+      "image_slots": 0,
+      "uln_lines": [
+        "[P0] **Cách dùng:**",
+        "[P1] ❖ Hành động đang diễn ra tại thời điểm xác định trong quá khứ.",
+        "[P2] ➢ Động từ phổ biến: *study, read, cook, watch TV, cycle, play, wait*.",
+        "[P1] ❖ Hai hành động diễn ra song song cùng lúc nối bằng **while**.",
+        "[P0] **Dấu hiệu nhận biết:**",
+        "[TAB2] ✓ *at 8 p.m. yesterday* (lúc 8 giờ tối qua) | ✓ *at this time last week* (giờ này tuần trước)",
+        "[TAB2] ✓ *all morning yesterday* (suốt sáng qua) | ✓ *while / when* (trong khi / khi)",
+        "[P0] ***Ví dụ:***",
+        "[P1] - *We* [were watching]{b,i,u} *the fireworks display at 8 p.m. yesterday.*",
+        "[P2] *(Chúng tôi đang xem màn bắn pháo hoa lúc 8 giờ tối qua.)*"
+      ],
+      "expected": {
+        "parsed_top_tags": ["P0", "P1", "P2", "P1", "P0", "TAB2", "TAB2", "P0", "P1", "P2"],
+        "docx_tables": 0,
+        "expected_substrings": [
+          "Cách dùng:",
+          "Động từ phổ biến:",
+          "Dấu hiệu nhận biết:",
+          "were watching"
+        ],
+        "checks": [
+          "❖ renders natively as Word Wingdings F076 4-diamond cluster with clean hanging tab indent",
+          "➢ renders natively as Word Wingdings F0D8 3D shaded arrowhead aligned cleanly at Level 2",
+          "✓ renders natively as Word Wingdings F0FC slanted checkmark inside [TAB2] columns",
+          "audit_docx() and verify_docx_layout.py pass with 0 emoji/character false positives"
+        ]
+      }
     }
   ]
 }

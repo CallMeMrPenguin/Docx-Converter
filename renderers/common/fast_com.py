@@ -18,6 +18,7 @@ Two transparent modes, both preserving exact MS Word formatting:
 from typing import Any, Dict, List, Optional, Tuple
 from renderers.common.ooxml_builder import (
     make_run_xml, pt_to_dxa, wrap_flat_opc, _bgr_int_to_hex, _hl_name,
+    WINGDINGS_BULLET_MAP, _WINGDINGS_SPLIT_PAT,
 )
 
 _BOOL_FONT_PROPS = frozenset({"Bold", "Italic", "Underline", "Subscript", "Superscript"})
@@ -523,13 +524,38 @@ class FastSelectionProxy:
         object.__setattr__(self, "_after_heading", False)
         return True
 
+    def _emit_com_text_with_symbols(self, raw, txt: str, base_sz: float):
+        if not _WINGDINGS_SPLIT_PAT.search(txt):
+            raw.TypeText(txt)
+            return
+        rf = raw.Font
+        for tok in _WINGDINGS_SPLIT_PAT.split(txt):
+            if not tok:
+                continue
+            if tok in WINGDINGS_BULLET_MAP:
+                sym_font, sym_hex, sym_scale = WINGDINGS_BULLET_MAP[tok]
+                old_sz = base_sz
+                try:
+                    rf.Size = round(base_sz * sym_scale * 2.0) / 2.0
+                    raw.InsertSymbol(CharacterNumber=int(sym_hex, 16), Font=sym_font, Unicode=True)
+                except Exception:
+                    raw.TypeText(tok)
+                finally:
+                    try:
+                        rf.Size = old_sz
+                    except Exception:
+                        pass
+            else:
+                raw.TypeText(tok)
+
     def flush_text(self):
         buf = self._text_buf
         if buf:
             txt = "".join(buf)
             buf.clear()
             if txt:
-                self._raw.TypeText(txt)
+                cur_sz = float(self._font._vstate.get("Size", self._def_font_size))
+                self._emit_com_text_with_symbols(self._raw, txt, cur_sz)
 
     def _replay_runs_to_com(self, runs: List[Tuple[str, str, float, int, int, int, int, int, int, Optional[str]]]):
         raw = self._raw
@@ -555,7 +581,7 @@ class FastSelectionProxy:
                 if prev is None or prev[7] != col:
                     rf.Color = col
                 prev = key
-            raw.TypeText(txt)
+            self._emit_com_text_with_symbols(raw, txt, sz)
         self._font.invalidate_com()
 
     def flush_all(self, keep_cursor_on_partial: bool = False):

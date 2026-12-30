@@ -734,7 +734,7 @@ class ULNWordRenderer(RendererBlocksMixin):
                 has_next_bullet = (
                     idx_block + 1 < len(blocks)
                     and blocks[idx_block + 1].tag in ("P1", "P2")
-                    and bool(re.match(r'^\s*(?:-|\+\)?|›|→)\s+', blocks[idx_block + 1].content or ""))
+                    and bool(re.match(r'^\s*(?:-|\+\)?|›|→|❖|➢|✓|✔)\s+', blocks[idx_block + 1].content or ""))
                 )
                 has_next_p1_trans = (
                     idx_block + 1 < len(blocks)
@@ -1054,19 +1054,24 @@ class ULNWordRenderer(RendererBlocksMixin):
                 self._pending_page_break = False
                 pref, delim, q_num, content_to_render = extract_question_prefix_and_body(block.content)
                 is_dlg_speaker = bool(re.match(r'^\s*(?:(?:\*\*|\*|\[)?(?:Speaker\s+[A-Za-z0-9]+|[A-Za-z0-9_]+)\s*:(?:\*\*|\*|\])?)\s*', content_to_render, re.IGNORECASE))
-                is_dash_bullet = (q_num is None) and bool(re.match(r'^-\s+', content_to_render.lstrip()))
-                is_sub_bullet = (q_num is None) and bool(re.match(r'^(?:\+\)?|›|→)\s+', content_to_render.lstrip()))
+                is_dash_bullet = (q_num is None) and (
+                    tag == "P1" and bool(re.match(r'^(?:-|❖|➢|✓|✔)\s+', content_to_render.lstrip()))
+                )
+                is_sub_bullet = (q_num is None) and (
+                    (tag == "P2" and bool(re.match(r'^(?:-|\+\)?|›|→|❖|➢|✓|✔)\s+', content_to_render.lstrip())))
+                    or (tag == "P1" and bool(re.match(r'^(?:\+\)?|›|→)\s+', content_to_render.lstrip())))
+                )
                 has_next_sub_bullet = (
                     is_dash_bullet
                     and idx_block + 1 < len(blocks)
                     and blocks[idx_block + 1].tag == "P2"
-                    and bool(re.match(r'^\s*(?:\+\)?|›|→)\s+', blocks[idx_block + 1].content or ""))
+                    and bool(re.match(r'^\s*(?:-|\+\)?|›|→|❖|➢|✓|✔)\s+', blocks[idx_block + 1].content or ""))
                 )
                 has_next_p2_cont = (
                     tag == "P1"
                     and idx_block + 1 < len(blocks)
                     and blocks[idx_block + 1].tag == "P2"
-                    and not bool(re.match(r'^\s*(?:-|\+\)?|›|→)\s+', blocks[idx_block + 1].content or ""))
+                    and not bool(re.match(r'^\s*(?:-|\+\)?|›|→|❖|➢|✓|✔)\s+', blocks[idx_block + 1].content or ""))
                 )
                 is_p1_trans_cont = (
                     tag == "P1"
@@ -1299,11 +1304,11 @@ class ULNWordRenderer(RendererBlocksMixin):
                             if is_sub_bullet and p1_align not in (1, 2):
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(1.5)
                                 sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.5)
-                                content_to_render = re.sub(r'^(\s*(?:\+\)?|›|→)\s+)', r'\1\t', content_to_render, count=1)
+                                content_to_render = re.sub(r'^(\s*(?:-|\+\)?|›|→|❖|➢|✓|✔))\s+', r'\1\t', content_to_render, count=1)
                             elif is_dash_bullet and p1_align not in (1, 2):
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(1.0)
                                 sel.ParagraphFormat.FirstLineIndent = cm_to_pt(-0.5)
-                                content_to_render = re.sub(r'^(\s*-\s+)', r'\1\t', content_to_render, count=1)
+                                content_to_render = re.sub(r'^(\s*(?:-|❖|➢|✓|✔))\s+', r'\1\t', content_to_render, count=1)
                             else:
                                 sel.ParagraphFormat.LeftIndent = cm_to_pt(left_indent_cm)
                                 sel.ParagraphFormat.FirstLineIndent = 0

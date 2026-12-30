@@ -193,7 +193,7 @@ class BoxesRendererMixin:
                 def _box_bullet_level(line_s: str) -> int:
                     if re.match(r'^(?:\+\)?|›|→)\s+', line_s):
                         return 2
-                    if re.match(r'^[-•]\s+', line_s):
+                    if re.match(r'^[-•❖➢✓✔]\s+', line_s):
                         return 1
                     return 0
 

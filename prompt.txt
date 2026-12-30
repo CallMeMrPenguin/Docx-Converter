@@ -409,10 +409,10 @@ J. READING PASSAGES, STORIES & COMPREHENSION TEXTS (STRICT QUOTE MANDATE):
      [/NUM]
 
 K. GRAMMAR HANDOUTS, FORMULAS, EXAMPLES, BULLETS & TRANSLATIONS:
-   - CLEAN FLATTENED HIERARCHY & BULLETS (`-` AND `›`, AVOID `+`):
-     - Promote section labels (`**Công thức:**`, `**Cách dùng:**`, `**Dấu hiệu nhận biết:**`, `**Quy tắc:**`) to clean flush-left bold `[P0]` lines so content items sit cleanly at Level 1 (`[P1] - ...`).
-     - When a genuine Level-2 sub-bullet is needed under `- `, use clean **`› `** (`[P2] › ...`) instead of `+ ` (avoid `+ ` because it clashes visually with grammar `+` and `(+)`).
-     - NEVER output bullet dots (`•`, `◦`, `▪`, `●`) or Markdown `* ` bullets anywhere.
+   - CLEAN FLATTENED HIERARCHY & EDITORIAL WORD BULLETS (`❖`, `➢`, `✓`, `-`, `›`):
+     - Promote section labels (`**Công thức:**`, `**Cách dùng:**`, `**Dấu hiệu nhận biết:**`, `**Quy tắc:**`) to clean flush-left bold `[P0]` lines so content items sit cleanly at Level 1 (`[P1]`).
+     - Use the compiler's authentic Microsoft Word Wingdings bullet library (`❖ ` 4-diamond for key points/usages, `➢ ` 3D shaded arrowhead for rules/steps/Level-2 sub-bullets, `✓ ` slanted checkmark for checklists/signals/tips, and `- ` for lightweight examples under `***Ví dụ:***`), keeping one consistent bullet per list/role.
+     - NEVER output `+ ` bullets, bullet dots (`•`, `◦`, `▪`, `●`), or Markdown `* ` bullets anywhere.
    - FORMULA BOXES (4 ROUNDED CORNERS, CENTERED):
      - Always present grammar formulas inside `[FORMULA] ... [/FORMULA]` (centered 4-rounded-corner box, tight width, aligned `(+)`/`(-)`/`(?)` rows, zero crammed inline explanations).
    - EXAMPLES (STRICT CONSISTENCY — NO BOX):

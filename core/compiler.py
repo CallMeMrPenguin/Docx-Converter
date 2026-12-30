@@ -442,7 +442,7 @@ _AUDIT_PATTERNS = {
     "pipes": re.compile(r"\|"),
     "latex": re.compile(r"(?:\$|\\rightarrow|\\leftarrow|\\leftrightarrow)"),
     "backticks": re.compile(r"`"),
-    "emojis": re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]"),
+    "emojis": re.compile(r"(?![\u2713\u2714\u2756\u27a2])[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]"),
     "blank_tags": re.compile(r"<blank>", re.IGNORECASE),
 }
 
