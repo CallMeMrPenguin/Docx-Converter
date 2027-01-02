@@ -33,14 +33,23 @@ from services.updater_service import get_current_version, check_for_updates
 
 app = FastAPI(title="ULN to DOCX Web Converter", version=get_current_version())
 
-# Enable CORS for local development
+# Enable CORS strictly for local desktop origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://127.0.0.1:8899",
+        "http://localhost:8899",
+    ],
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/api/health")
+def api_health():
+    return {"status": "ok", "app": "ULN to DOCX Studio", "version": get_current_version()}
 
 # ── Heartbeat & Idle Auto-Shutdown Watchdog ───────────────────────
 last_heartbeat_time = time.time()
