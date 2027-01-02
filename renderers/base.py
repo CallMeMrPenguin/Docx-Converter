@@ -151,6 +151,9 @@ class ULNWordRenderer(RendererBlocksMixin):
         if not found_path and pic and pic.filepath and os.path.exists(pic.filepath):
             found_path = pic.filepath
 
+        if not found_path and pic and pic.description and os.path.exists(pic.description):
+            found_path = pic.description
+
         if not found_path:
             test_pic_dir = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "test pic"))
             if os.path.exists(test_pic_dir):

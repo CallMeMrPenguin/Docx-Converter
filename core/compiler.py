@@ -440,7 +440,7 @@ _AUDIT_PATTERNS = {
     "bullet_dots": re.compile(r"[\u2022\u25e6\u25aa\u25cf\u25cb\u2023]"),
     "em_en_dashes": re.compile(r"[\u2013\u2014]"),
     "pipes": re.compile(r"\|"),
-    "latex": re.compile(r"(?:\$|\\rightarrow|\\leftarrow|\\leftrightarrow)"),
+    "latex": re.compile(r"(?:\$(?!\d)|\\rightarrow|\\leftarrow|\\leftrightarrow)"),
     "backticks": re.compile(r"`"),
     "emojis": re.compile(r"(?![\u2713\u2714\u2756\u27a2])[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]"),
     "blank_tags": re.compile(r"<blank>", re.IGNORECASE),
